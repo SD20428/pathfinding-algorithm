@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>사용자 조건에 맞는 경로 탐색 시뮬레이터</title>
+<style>
+:root{--bg:#f5f7fb;--panel:#fff;--ink:#172033;--muted:#667085;--line:#d8deea;--accent:#315efb;--soft:#eef2ff;--danger:#d92d20;--ok:#027a48}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",Segoe UI,sans-serif}
+header{background:#101828;color:white;padding:22px 28px} header h1{font-size:22px;margin:0 0 6px} header p{margin:0;color:#cbd5e1;font-size:14px}
+main{max-width:1450px;margin:18px auto;padding:0 18px;display:grid;grid-template-columns:340px minmax(560px,1fr) 360px;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+h2{font-size:16px;margin:0 0 12px} h3{font-size:14px;margin:16px 0 8px}.small{font-size:12px;color:var(--muted);line-height:1.5}
+.controls{display:grid;gap:10px}.row{display:grid;grid-template-columns:1fr 82px;align-items:center;gap:8px}.row label{font-size:13px}.row input[type=number]{width:100%;padding:7px;border:1px solid var(--line);border-radius:8px}
+input[type=range]{width:100%}.value{font-variant-numeric:tabular-nums;color:#344054;font-size:12px;text-align:right}
+button{border:0;border-radius:9px;padding:9px 11px;font-weight:700;cursor:pointer}button.primary{background:var(--accent);color:white}button.secondary{background:#eef2f6;color:#344054}button.warn{background:#fff1f0;color:var(--danger);border:1px solid #fecdca}.button-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tool{border:1px solid var(--line);background:white;color:#344054;font-size:12px}.tool.active{outline:2px solid var(--accent);background:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#475467}.legend span{display:flex;align-items:center;gap:4px}.dot{width:13px;height:13px;border-radius:3px;border:1px solid rgba(0,0,0,.15)}
+.canvas-wrap{display:flex;justify-content:center;align-items:flex-start;overflow:auto}#grid{border:1px solid #98a2b3;border-radius:6px;max-width:100%;touch-action:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:10px}.stat b{display:block;font-size:18px;margin-top:2px}.stat span{font-size:11px;color:var(--muted)}
+.compare{width:100%;border-collapse:collapse;font-size:12px}.compare th,.compare td{border-bottom:1px solid var(--line);padding:8px 5px;text-align:right}.compare th:first-child,.compare td:first-child{text-align:left}
+#chart{width:100%;height:210px;border:1px solid var(--line);border-radius:8px}.status{padding:9px;border-radius:8px;background:#f2f4f7;font-size:12px;line-height:1.45}.status.ok{background:#ecfdf3;color:var(--ok)}.status.err{background:#fef3f2;color:var(--danger)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{font-size:12px;padding:7px 9px}.tabs button.active{background:#344054;color:white}.hidden{display:none}
+@media(max-width:1120px){main{grid-template-columns:320px 1fr}.right{grid-column:1/-1}}@media(max-width:760px){main{display:block}.panel{margin-bottom:12px}}
+</style>
+</head>
+<body>
+<header><h1>사용자 조건에 맞는 경로 탐색 시뮬레이터</h1><p>같은 지도에서도 비용 가중치와 학습 조건에 따라 ‘좋은 경로’의 의미가 어떻게 달라지는지 비교합니다.</p></header>
+<main>
+<section class="panel">
+<h2>1. 지도 편집</h2>
+<div class="tool-grid" id="tools">
+<button class="tool active" data-tool="start">출발점</button><button class="tool" data-tool="goal">목적지</button>
+<button class="tool" data-tool="wall">장애물</button><button class="tool" data-tool="normal">일반 칸</button>
+<button class="tool" data-tool="crowd">혼잡 구역</button><button class="tool" data-tool="slope">경사 구역</button>
+<button class="tool" data-tool="preferred">선호 구역</button><button class="tool" data-tool="erase">지우기</button>
+</div>
+<p class="small">도구를 선택한 뒤 격자를 클릭하거나 드래그하세요. 출발점과 목적지는 각각 하나만 둘 수 있습니다.</p>
+<div class="button-grid"><button class="secondary" id="preset">예시 지도</button><button class="secondary" id="preset2">실험 지도(3경로)</button></div>
+<button class="warn" id="clear" style="width:100%;margin-top:8px">초기화</button>
+<p class="small">실험 지도는 출발점에서 목적지까지 <b>윗길(13보·혼잡 5칸)</b>, <b>가운뎃길(21보·경사 5칸)</b>, <b>아랫길(27보·선호 5칸)</b>의 세 경로만 존재하도록 설계되어 비용 가중치를 바꾸면 선택 경로가 실제로 바뀝니다.</p>
+<h3>격자 설정</h3>
+<div class="controls">
+<div class="row"><label>행 수</label><input id="rows" type="number" min="6" max="20" value="12"></div>
+<div class="row"><label>열 수</label><input id="cols" type="number" min="6" max="20" value="16"></div>
+<button class="secondary" id="resize">크기 적용</button>
+</div>
+<h3>비용 가중치</h3>
+<div class="controls">
+<div><div class="row"><label>기본 이동 비용</label><span class="value" id="vBase"></span></div><input id="baseCost" type="range" min="0.2" max="3" step="0.1" value="1"></div>
+<div><div class="row"><label>혼잡 추가 비용</label><span class="value" id="vCrowd"></span></div><input id="crowdCost" type="range" min="0" max="12" step="0.5" value="5"></div>
+<div><div class="row"><label>경사 추가 비용</label><span class="value" id="vSlope"></span></div><input id="slopeCost" type="range" min="0" max="12" step="0.5" value="3"></div>
+<div><div class="row"><label>선호 구역 비용 감소</label><span class="value" id="vPreferred"></span></div><input id="preferredBonus" type="range" min="0" max="0.8" step="0.05" value="0.4"></div>
+<label class="small"><input id="diagonal" type="checkbox"> 대각선 이동 허용</label>
+</div>
+</section>
+<section class="panel" id="centerPanel">
+<div class="tabs"><button class="active" data-tab="map">지도와 경로</button><button data-tab="qmap">Q값 방향</button></div>
+<div id="mapTab"><div class="canvas-wrap"><canvas id="grid" width="800" height="600"></canvas></div></div>
+<div id="qmapTab" class="hidden"><div class="canvas-wrap"><canvas id="qgrid" width="800" height="600"></canvas></div><p class="small">각 칸의 화살표는 학습 후 최대 Q값을 가진 행동을 나타내며, 배경 농도는 상태 가치의 상대적 크기를 나타냅니다.</p></div>
+<div class="legend" style="margin-top:10px">
+<span><i class="dot" style="background:#12b76a"></i>출발</span><span><i class="dot" style="background:#f04438"></i>목적</span><span><i class="dot" style="background:#344054"></i>장애물</span><span><i class="dot" style="background:#fdb022"></i>혼잡</span><span><i class="dot" style="background:#8b5cf6"></i>경사</span><span><i class="dot" style="background:#2e90fa"></i>선호</span><span><i class="dot" style="background:#101828"></i>A*</span><span><i class="dot" style="background:#e31b54"></i>Q-learning</span>
+</div>
+<div class="button-grid" style="margin-top:12px"><button class="primary" id="runA">A* 경로 계산</button><button class="primary" id="trainQ">Q-learning 학습</button></div>
+<button class="secondary" id="runBoth" style="width:100%;margin-top:8px">두 방법 함께 실행</button>
+<button class="secondary" id="runRepeat" style="width:100%;margin-top:8px">여러 시드로 반복 실행</button>
+<div id="status" class="status" style="margin-top:10px">예시 지도를 불러오거나 직접 지도를 만든 뒤 실행하세요.</div>
+</section>
+<section class="panel right">
+<h2>2. Q-learning 설정</h2>
+<div class="controls">
+<div><div class="row"><label>학습률 α</label><span class="value" id="vAlpha"></span></div><input id="alpha" type="range" min="0.05" max="1" step="0.05" value="0.4"></div>
+<div><div class="row"><label>할인율 γ</label><span class="value" id="vGamma"></span></div><input id="gamma" type="range" min="0" max="0.99" step="0.01" value="0.92"></div>
+<div><div class="row"><label>초기 탐험률 ε</label><span class="value" id="vEpsilon"></span></div><input id="epsilon" type="range" min="0.01" max="1" step="0.01" value="0.8"></div>
+<div><div class="row"><label>탐험률 감소</label><span class="value" id="vDecay"></span></div><input id="decay" type="range" min="0.90" max="1" step="0.001" value="0.995"></div>
+<div class="row"><label>학습 에피소드</label><input id="episodes" type="number" min="100" max="30000" step="100" value="5000"></div>
+<div class="row"><label>에피소드 최대 이동</label><input id="maxSteps" type="number" min="20" max="1000" step="10" value="300"></div>
+<div class="row"><label>목표 도달 보상</label><input id="goalReward" type="number" min="1" max="1000" step="1" value="100"></div>
+<div class="row"><label>난수 시드</label><input id="seed" type="number" value="2026"></div>
+<div class="row"><label>반복 시드 개수</label><input id="repeats" type="number" min="1" max="20" step="1" value="5"></div>
+</div>
+<h3>3. 결과 비교</h3>
+<table class="compare"><thead><tr><th>지표</th><th>A*</th><th>Q-learning</th></tr></thead><tbody>
+<tr><td>경로 존재</td><td id="aExists">-</td><td id="qExists">-</td></tr>
+<tr><td>이동 횟수</td><td id="aSteps">-</td><td id="qSteps">-</td></tr>
+<tr><td>누적 비용</td><td id="aCost">-</td><td id="qCost">-</td></tr>
+<tr><td>혼잡 통과</td><td id="aCrowd">-</td><td id="qCrowd">-</td></tr>
+<tr><td>경사 통과</td><td id="aSlope">-</td><td id="qSlope">-</td></tr>
+<tr><td>선호 통과</td><td id="aPref">-</td><td id="qPref">-</td></tr>
+<tr><td>확장/방문 상태 수</td><td id="aExpanded">-</td><td id="qExpanded">-</td></tr>
+<tr><td>A* 대비 비용</td><td>기준</td><td id="qGap">-</td></tr>
+<tr><td>탐색/학습 시간</td><td id="aTime">-</td><td id="qTime">-</td></tr>
+</tbody></table>
+<h3>학습 과정</h3><canvas id="chart" width="330" height="210"></canvas>
+<div class="stats" style="margin-top:10px"><div class="stat"><span>최근 100회 성공률</span><b id="successRate">-</b></div><div class="stat"><span>최근 100회 평균 비용</span><b id="avgCost">-</b></div></div>
+<h3>반복 실행 결과</h3><div id="repeatBox" class="small">여러 시드로 반복 실행을 누르면 시드마다 학습을 다시 수행하여 평균·최솟값·최댓값과 A* 최적 경로 도달 횟수를 보여줍니다.</div>
+<h3>해석 안내</h3><p class="small">A*는 지도와 비용을 모두 알고 <b>누적 비용의 합</b>을 최소화합니다. Q-learning은 경험만으로 <b>할인된 보상의 합</b>을 최대화하므로 두 방법의 목적함수가 완전히 같지는 않습니다. 목표 도달 보상이 크고 할인율이 1보다 작을수록 Q-learning은 비용보다 <b>이동 횟수가 적은 경로</b>를 선호하는 쪽으로 치우칩니다.</p>
+<p class="small">또한 성공률이 100%라도 최소비용 경로라는 뜻은 아닙니다. 탐험률이 너무 빨리 감소하면 먼저 찾은 경로에 갇혀 학습 횟수를 아무리 늘려도 개선되지 않으므로, 반드시 <b>A* 대비 비용</b>과 <b>여러 시드의 평균·범위</b>를 함께 확인하세요.</p>
+</section>
+</main>
+<script>
+const TYPES={N:0,W:1,C:2,S:3,P:4};
+let R=12,C=16, cells=[], start={r:1,c:1}, goal={r:10,c:14}, tool='start', aPath=[],qPath=[],Q=null, training=[];
+const $=id=>document.getElementById(id); const grid=$('grid'),ctx=grid.getContext('2d'),qgrid=$('qgrid'),qctx=qgrid.getContext('2d');
+function makeGrid(){cells=Array.from({length:R},()=>Array(C).fill(TYPES.N));start={r:1,c:1};goal={r:R-2,c:C-2};aPath=[];qPath=[];Q=null;training=[];draw();drawQ();clearResults();drawChart([])}
+function put(r,c,t){if(r>=0&&c>=0&&r<R&&c<C)cells[r][c]=t}
+function preset(){makeGrid(); for(let r=0;r<R;r++){if(r!==3&&r!==9) put(r,6,TYPES.W);} for(let c=3;c<13;c++)put(5,c,TYPES.C); for(let c=7;c<15;c++)put(8,c,TYPES.S); for(let c=1;c<6;c++)put(10,c,TYPES.P); cells[start.r][start.c]=TYPES.N;cells[goal.r][goal.c]=TYPES.N;draw();drawQ();status('예시 지도를 불러왔습니다.');}
+function preset2(){R=12;C=16;$('rows').value=12;$('cols').value=16;makeGrid();
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++)cells[r][c]=TYPES.W;
+ for(let c=1;c<=14;c++){cells[2][c]=TYPES.N;cells[6][c]=TYPES.N;cells[9][c]=TYPES.N}
+ for(let r=2;r<=9;r++){cells[r][1]=TYPES.N;cells[r][14]=TYPES.N}
+ for(let c=6;c<=10;c++){cells[2][c]=TYPES.C;cells[6][c]=TYPES.S;cells[9][c]=TYPES.P}
+ start={r:2,c:1};goal={r:2,c:14};cells[2][1]=TYPES.N;cells[2][14]=TYPES.N;
+ aPath=[];qPath=[];Q=null;training=[];draw();drawQ();clearResults();drawChart([]);
+ status('실험 지도: 윗길 13보(혼잡 5칸), 가운뎃길 21보(경사 5칸), 아랫길 27보(선호 5칸). 예상 비용은 13+5×혼잡, 21+5×경사, 27-5×선호감소입니다.');}
+function dims(canvas){let host=document.getElementById('centerPanel');let w=(host&&host.clientWidth?host.clientWidth-36:0);let maxW=Math.min(820,Math.max(480,w));let size=Math.floor(Math.min(maxW/C,620/R));size=Math.max(24,size);canvas.width=size*C;canvas.height=size*R;return size}
+function cellColor(t){return ['#ffffff','#344054','#fdb022','#8b5cf6','#2e90fa'][t]}
+function drawPath(context,path,color,size,offset=0){if(!path||path.length<2)return;context.strokeStyle=color;context.lineWidth=Math.max(3,size*.16);context.lineCap='round';context.lineJoin='round';context.beginPath();path.forEach((p,i)=>{let x=(p.c+.5)*size+offset,y=(p.r+.5)*size+offset;i?context.lineTo(x,y):context.moveTo(x,y)});context.stroke()}
+function draw(){let s=dims(grid);ctx.clearRect(0,0,grid.width,grid.height);for(let r=0;r<R;r++)for(let c=0;c<C;c++){ctx.fillStyle=cellColor(cells[r][c]);ctx.fillRect(c*s,r*s,s,s);ctx.strokeStyle='#d0d5dd';ctx.strokeRect(c*s,r*s,s,s)}drawPath(ctx,aPath,'#101828',s,-2);drawPath(ctx,qPath,'#e31b54',s,2);mark(ctx,start,'S','#12b76a',s);mark(ctx,goal,'G','#f04438',s)}
+function mark(context,p,text,color,s){context.fillStyle=color;context.beginPath();context.arc((p.c+.5)*s,(p.r+.5)*s,s*.32,0,Math.PI*2);context.fill();context.fillStyle='white';context.font=`bold ${Math.max(11,s*.34)}px sans-serif`;context.textAlign='center';context.textBaseline='middle';context.fillText(text,(p.c+.5)*s,(p.r+.5)*s)}
+function drawQ(){let s=dims(qgrid);qctx.clearRect(0,0,qgrid.width,qgrid.height);let vals=[];if(Q)for(let i=0;i<Q.length;i++)vals.push(Math.max(...Q[i]));let mn=Math.min(...vals.filter(Number.isFinite),0),mx=Math.max(...vals.filter(Number.isFinite),1);for(let r=0;r<R;r++)for(let c=0;c<C;c++){let idx=r*C+c;if(cells[r][c]===TYPES.W){qctx.fillStyle='#344054'}else if(Q){let v=Math.max(...Q[idx]);let t=(v-mn)/(mx-mn||1);qctx.fillStyle=`rgba(49,94,251,${.08+.55*Math.max(0,t)})`}else qctx.fillStyle='#fff';qctx.fillRect(c*s,r*s,s,s);qctx.strokeStyle='#d0d5dd';qctx.strokeRect(c*s,r*s,s,s);if(Q&&cells[r][c]!==TYPES.W&&!(r===goal.r&&c===goal.c)){let a=argmax(Q[idx]);let arrows=['↑','→','↓','←','↗','↘','↙','↖'];qctx.fillStyle='#101828';qctx.font=`${Math.max(11,s*.42)}px sans-serif`;qctx.textAlign='center';qctx.textBaseline='middle';qctx.fillText(arrows[a],(c+.5)*s,(r+.5)*s)}}mark(qctx,start,'S','#12b76a',s);mark(qctx,goal,'G','#f04438',s)}
+function applyAt(evt){let rect=grid.getBoundingClientRect(),sx=grid.width/rect.width,sy=grid.height/rect.height,s=grid.width/C,c=Math.floor((evt.clientX-rect.left)*sx/s),r=Math.floor((evt.clientY-rect.top)*sy/s);if(r<0||c<0||r>=R||c>=C)return;if(tool==='start'){start={r,c};cells[r][c]=TYPES.N}else if(tool==='goal'){goal={r,c};cells[r][c]=TYPES.N}else if(tool==='wall')cells[r][c]=TYPES.W;else if(tool==='crowd')cells[r][c]=TYPES.C;else if(tool==='slope')cells[r][c]=TYPES.S;else if(tool==='preferred')cells[r][c]=TYPES.P;else cells[r][c]=TYPES.N;if(eq(start,goal)){let alt=null;for(let dr=-1;dr<=1&&!alt;dr++)for(let dc=-1;dc<=1&&!alt;dc++){let rr=r+dr,cc=c+dc;if((dr||dc)&&rr>=0&&cc>=0&&rr<R&&cc<C&&cells[rr][cc]!==TYPES.W)alt={r:rr,c:cc}}if(alt)goal=alt}aPath=[];qPath=[];Q=null;draw();drawQ();clearResults()}
+let dragging=false;grid.addEventListener('pointerdown',e=>{dragging=true;grid.setPointerCapture(e.pointerId);applyAt(e)});grid.addEventListener('pointermove',e=>{if(dragging&&['wall','crowd','slope','preferred','normal','erase'].includes(tool))applyAt(e)});grid.addEventListener('pointerup',()=>dragging=false);
+function eq(a,b){return a.r===b.r&&a.c===b.c} function key(p){return p.r+','+p.c}
+function getParams(){return {base:+$('baseCost').value,crowd:+$('crowdCost').value,slope:+$('slopeCost').value,pref:+$('preferredBonus').value,diag:$('diagonal').checked}}
+function enterCost(p,params){let x=params.base;if(cells[p.r][p.c]===TYPES.C)x+=params.crowd;if(cells[p.r][p.c]===TYPES.S)x+=params.slope;if(cells[p.r][p.c]===TYPES.P)x*=1-params.pref;return Math.max(.02,x)}
+function actions(diag){return diag?[[-1,0],[0,1],[1,0],[0,-1],[-1,1],[1,1],[1,-1],[-1,-1]]:[[-1,0],[0,1],[1,0],[0,-1]]}
+function neigh(p,params){return actions(params.diag).map((d,a)=>({p:{r:p.r+d[0],c:p.c+d[1]},a,diag:a>=4})).filter(x=>x.p.r>=0&&x.p.c>=0&&x.p.r<R&&x.p.c<C&&cells[x.p.r][x.p.c]!==TYPES.W)}
+function heuristic(p,params){let dr=Math.abs(p.r-goal.r),dc=Math.abs(p.c-goal.c),minStep=Math.max(.02,params.base*(1-params.pref));return params.diag?(Math.max(dr,dc)+(Math.SQRT2-1)*Math.min(dr,dc))*minStep:(dr+dc)*minStep}
+function astar(){let t0=performance.now(),params=getParams(),open=[{p:start,g:0,f:heuristic(start,params)}],came=new Map(),gscore=new Map([[key(start),0]]),closed=new Set(),expanded=0;while(open.length){open.sort((a,b)=>a.f-b.f);let cur=open.shift();if(closed.has(key(cur.p)))continue;closed.add(key(cur.p));expanded++;if(eq(cur.p,goal)){let path=[cur.p],k=key(cur.p);while(came.has(k)){let prev=came.get(k);path.push(prev);k=key(prev)}path.reverse();aPath=path;draw();let m=metrics(path,params);m.time=performance.now()-t0;m.expanded=expanded;m.path=path;showMetrics('a',m);status(`A*가 ${expanded}개 상태를 확인해 누적 비용 ${m.cost.toFixed(2)}의 경로를 찾았습니다.`,'ok');return m}for(let n of neigh(cur.p,params)){let step=enterCost(n.p,params)*(n.diag?Math.SQRT2:1),ng=cur.g+step,k=key(n.p);if(ng<(gscore.get(k)??Infinity)){gscore.set(k,ng);came.set(k,cur.p);open.push({p:n.p,g:ng,f:ng+heuristic(n.p,params)})}}}aPath=[];draw();showMetrics('a',null);status('A*: 목적지까지 도달 가능한 경로가 없습니다.','err');return null}
+function rng(seed){let x=seed|0;return()=>{x|=0;x=x+0x6D2B79F5|0;let t=x;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function argmax(arr,random=null){let max=-Infinity;arr.forEach(v=>{if(Number.isFinite(v)&&v>max)max=v});if(max===-Infinity)return -1;let ids=[];arr.forEach((v,i)=>{if(Number.isFinite(v)&&Math.abs(v-max)<1e-12)ids.push(i)});return ids[Math.floor((random?random():0)*ids.length)]}
+function readHP(){return{alpha:+$('alpha').value,gamma:+$('gamma').value,eps0:+$('epsilon').value,decay:+$('decay').value,episodes:+$('episodes').value,maxSteps:+$('maxSteps').value,goalReward:+$('goalReward').value}}
+function runTraining(params,hp,seed){let t0=performance.now(),random=rng(seed),A=actions(params.diag).length;
+ let q=Array.from({length:R*C},()=>Array(A).fill(0)),tr=[],eps=hp.eps0,aborted=false;
+ for(let ep=0;ep<hp.episodes;ep++){let s={...start},total=0,success=0;
+  for(let step=0;step<hp.maxSteps;step++){let valid=neigh(s,params);
+   if(!valid.length){aborted=true;break}
+   let a;
+   if(random()<eps)a=valid[Math.floor(random()*valid.length)].a;
+   else{let masked=q[s.r*C+s.c].map((v,i)=>valid.some(x=>x.a===i)?v:-Infinity);a=argmax(masked,random)}
+   let move=valid.find(x=>x.a===a)||valid[0],sp=move.p,
+       cost=enterCost(sp,params)*(move.diag?Math.SQRT2:1),reward=-cost;
+   if(eq(sp,goal)){reward+=hp.goalReward;success=1}
+   let nextValid=neigh(sp,params).map(x=>x.a),
+       nextVals=q[sp.r*C+sp.c].filter((_,i)=>nextValid.includes(i)),
+       maxNext=eq(sp,goal)||!nextVals.length?0:Math.max(...nextVals);
+   let idx=s.r*C+s.c;q[idx][a]+=hp.alpha*(reward+hp.gamma*maxNext-q[idx][a]);
+   total+=cost;s=sp;if(success)break}
+  if(aborted)break;
+  eps=Math.max(.01,eps*hp.decay);tr.push({ep:ep+1,cost:success?total:null,success,eps})}
+ if(aborted)return{Q:q,training:tr,m:null,rate:0,avg:null,aborted:true};
+ let policy=extractPolicy(q,params,hp.maxSteps),m=policy?metrics(policy,params):null;
+ if(m){m.time=performance.now()-t0;m.expanded=tr.reduce((x,y)=>x+1,0)}
+ let last=tr.slice(-100),rate=last.length?last.reduce((a,x)=>a+x.success,0)/last.length:0,
+     good=last.filter(x=>x.cost!==null);
+ return{Q:q,training:tr,m,rate,avg:good.length?good.reduce((a,x)=>a+x.cost,0)/good.length:null,policy,aborted:false}}
+function train(){let params=getParams(),hp=readHP(),res=runTraining(params,hp,+$('seed').value);
+ if(res.aborted){status('출발점 주위가 장애물로 완전히 막혀 있어 학습을 진행할 수 없습니다.','err');return null}
+ Q=res.Q;training=res.training;qPath=res.policy||[];draw();drawQ();
+ if(res.m)res.m.expanded=hp.episodes;
+ showMetrics('q',res.m);
+ $('successRate').textContent=(res.rate*100).toFixed(0)+'%';
+ $('avgCost').textContent=res.avg!=null?res.avg.toFixed(2):'-';
+ drawChart(training);
+ status(res.m?`Q-learning이 ${hp.episodes.toLocaleString()}회 학습 후 누적 비용 ${res.m.cost.toFixed(2)}의 정책 경로를 만들었습니다.`:'Q-learning은 학습을 마쳤지만 현재 정책이 목적지에 도달하지 못했습니다.',res.m?'ok':'err');
+ return res.m}
+function runRepeat(){let params=getParams(),hp=readHP(),n=Math.max(1,Math.min(20,+$('repeats').value||5)),base=+$('seed').value;
+ let a=lastA;if(!a){a=astar();}
+ let costs=[],fail=0,opt=0,rates=[];
+ for(let i=0;i<n;i++){let r=runTraining(params,hp,base+i*7919);
+  if(r.aborted){status('출발점 주위가 막혀 있어 반복 실행을 중단했습니다.','err');return}
+  rates.push(r.rate);
+  if(r.m){costs.push(r.m.cost);if(a&&Math.abs(r.m.cost-a.cost)<1e-6)opt++}else fail++}
+ if(!costs.length){$('repeatBox').innerHTML=`<b>${n}개 시드 모두 목적지 도달 실패</b>`;return}
+ let mean=costs.reduce((x,y)=>x+y,0)/costs.length,
+     sd=Math.sqrt(costs.reduce((x,y)=>x+(y-mean)**2,0)/costs.length),
+     mn=Math.min(...costs),mx=Math.max(...costs),
+     mrate=rates.reduce((x,y)=>x+y,0)/rates.length;
+ $('repeatBox').innerHTML=`시드 ${base} ~ ${base+(n-1)*7919} (${n}회) · A* 최소비용 <b>${a?a.cost.toFixed(2):'-'}</b><br>`+
+  `평균 비용 <b>${mean.toFixed(2)}</b> (표준편차 ${sd.toFixed(2)}) · 최소 ${mn.toFixed(2)} / 최대 ${mx.toFixed(2)}<br>`+
+  `A* 최적 경로 도달 <b>${opt}/${n}</b> · 도달 실패 ${fail}회 · 평균 성공률 ${(mrate*100).toFixed(0)}%<br>`+
+  (a?`<span style="color:${mean-a.cost<1e-6?'#027a48':'#d92d20'}">A* 대비 평균 초과 비용 ${(100*(mean-a.cost)/a.cost).toFixed(1)}%</span>`:'');
+ status(`${n}개 시드로 반복 학습을 마쳤습니다. 개별 실행 대신 평균과 범위로 해석하세요.`,'ok')}
+function extractPolicy(q,params,maxSteps){let p={...start},path=[{...p}],seen=new Map();for(let i=0;i<maxSteps;i++){if(eq(p,goal))return path;let valid=neigh(p,params);if(!valid.length)return null;let masked=q[p.r*C+p.c].map((v,a)=>valid.some(x=>x.a===a)?v:-Infinity),a=argmax(masked),move=valid.find(x=>x.a===a);if(!move)return null;p={...move.p};path.push(p);let k=key(p);seen.set(k,(seen.get(k)||0)+1);if(seen.get(k)>3)return null}return eq(p,goal)?path:null}
+function metrics(path,params){if(!path)return null;let cost=0,crowd=0,slope=0,pref=0;for(let i=1;i<path.length;i++){let p=path[i],diag=path[i-1].r!==p.r&&path[i-1].c!==p.c;cost+=enterCost(p,params)*(diag?Math.SQRT2:1);if(cells[p.r][p.c]===TYPES.C)crowd++;if(cells[p.r][p.c]===TYPES.S)slope++;if(cells[p.r][p.c]===TYPES.P)pref++}return{steps:path.length-1,cost,crowd,slope,pref,time:0,expanded:null}}
+let lastA=null;
+function showMetrics(prefix,m){$(prefix+'Exists').textContent=m?'예':'아니오';$(prefix+'Steps').textContent=m?m.steps:'-';$(prefix+'Cost').textContent=m?m.cost.toFixed(2):'-';$(prefix+'Crowd').textContent=m?m.crowd:'-';$(prefix+'Slope').textContent=m?m.slope:'-';$(prefix+'Pref').textContent=m?m.pref:'-';$(prefix+'Expanded').textContent=(m&&m.expanded!=null)?m.expanded:'-';$(prefix+'Time').textContent=m?m.time.toFixed(1)+' ms':'-';if(prefix==='a')lastA=m;updateGap()}
+function updateGap(){let qc=$('qCost').textContent;if(!lastA||qc==='-'){$('qGap').textContent='-';return}let d=(+qc-lastA.cost)/lastA.cost*100;$('qGap').textContent=(d>0?'+':'')+d.toFixed(1)+'%'}
+function clearResults(){lastA=null;['a','q'].forEach(x=>showMetrics(x,null));$('qGap').textContent='-';$('repeatBox').textContent='여러 시드로 반복 실행을 누르면 시드마다 학습을 다시 수행하여 평균·최솟값·최댓값과 A* 최적 경로 도달 횟수를 보여줍니다.';$('successRate').textContent='-';$('avgCost').textContent='-'}
+function drawChart(data){let c=$('chart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);x.fillStyle='#fff';x.fillRect(0,0,w,h);x.strokeStyle='#d0d5dd';x.beginPath();x.moveTo(35,12);x.lineTo(35,h-25);x.lineTo(w-8,h-25);x.stroke();if(!data.length){x.fillStyle='#667085';x.font='12px sans-serif';x.fillText('학습 후 에피소드별 이동 비용이 표시됩니다.',48,h/2);return}let bucket=Math.max(1,Math.floor(data.length/100)),pts=[];for(let i=0;i<data.length;i+=bucket){let a=data.slice(i,i+bucket).filter(z=>z.cost!==null);if(a.length)pts.push({ep:i+bucket/2,val:a.reduce((s,z)=>s+z.cost,0)/a.length})}let mx=Math.max(...pts.map(p=>p.val),1),mn=Math.min(...pts.map(p=>p.val),0);x.strokeStyle='#315efb';x.lineWidth=2;x.beginPath();pts.forEach((p,i)=>{let px=35+(w-48)*p.ep/data.length,py=12+(h-40)*(mx-p.val)/(mx-mn||1);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();x.fillStyle='#667085';x.font='10px sans-serif';
+ x.textAlign='right';[0,.5,1].forEach(t=>{let v=mx-(mx-mn)*t,py=12+(h-40)*t;x.fillText(v.toFixed(1),32,py+3)});
+ x.textAlign='left';x.fillText('평균 비용',3,10);x.textAlign='right';x.fillText('에피소드 '+data.length.toLocaleString(),w-8,h-7);x.textAlign='left'}
+function status(msg,type=''){let s=$('status');s.textContent=msg;s.className='status '+type}
+function bindRange(id,out,fmt=x=>x){let e=$(id),o=$(out),f=()=>o.textContent=fmt(e.value);e.addEventListener('input',f);f()}
+bindRange('baseCost','vBase',x=>(+x).toFixed(1));bindRange('crowdCost','vCrowd',x=>(+x).toFixed(1));bindRange('slopeCost','vSlope',x=>(+x).toFixed(1));bindRange('preferredBonus','vPreferred',x=>(+x*100).toFixed(0)+'%');bindRange('alpha','vAlpha',x=>(+x).toFixed(2));bindRange('gamma','vGamma',x=>(+x).toFixed(2));bindRange('epsilon','vEpsilon',x=>(+x).toFixed(2));bindRange('decay','vDecay',x=>(+x).toFixed(3));
+$('tools').addEventListener('click',e=>{if(!e.target.dataset.tool)return;tool=e.target.dataset.tool;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===tool))});
+$('preset').onclick=preset;$('preset2').onclick=preset2;$('clear').onclick=makeGrid;$('runRepeat').onclick=runRepeat;$('resize').onclick=()=>{R=+$('rows').value;C=+$('cols').value;makeGrid()};$('runA').onclick=astar;$('trainQ').onclick=train;$('runBoth').onclick=()=>{astar();train()};
+document.querySelector('.tabs').onclick=e=>{if(!e.target.dataset.tab)return;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b===e.target));$('mapTab').classList.toggle('hidden',e.target.dataset.tab!=='map');$('qmapTab').classList.toggle('hidden',e.target.dataset.tab!=='qmap');draw();drawQ()};window.addEventListener('resize',()=>{draw();drawQ()});
+R=+$('rows').value;C=+$('cols').value;preset();
+</script>
+</body>
+</html>

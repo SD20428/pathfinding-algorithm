@@ -1,0 +1,279 @@
+// 화면의 시작점: 버튼과 입력을 연결합니다. 경로 계산은 모두 파이썬이 합니다.
+
+import { requestAstar, requestQLearning, requestRepeat } from './api.js';
+import { drawAll, drawChart } from './draw.js';
+import { clearResults, showMetrics, showRepeatResult, showStatus, showTrainingStats } from './results.js';
+import {
+  TYPES, state, samePosition, isInside,
+  clearPaths, loadEmptyMap, loadExampleMap, loadExperimentMap,
+} from './state.js';
+import { clearSweep, drawSweep, runSweep } from './sweep.js';
+
+const $ = id => document.getElementById(id);
+const numberOf = id => Number($(id).value);
+
+// ---------- 파이썬에 보낼 값 읽기 ----------
+
+function readInputs() {
+  return {
+    map: { cells: state.cells, start: state.start, goal: state.goal },
+    costs: {
+      base: numberOf('baseCost'),
+      crowd: numberOf('crowdCost'),
+      slope: numberOf('slopeCost'),
+      preferred: numberOf('preferredBonus'),
+      diagonal: $('diagonal').checked,
+    },
+    settings: {
+      alpha: numberOf('alpha'),
+      gamma: numberOf('gamma'),
+      epsilon: numberOf('epsilon'),
+      decay: numberOf('decay'),
+      episodes: numberOf('episodes'),
+      maxSteps: numberOf('maxSteps'),
+      goalReward: numberOf('goalReward'),
+    },
+    seed: numberOf('seed'),
+    repeats: numberOf('repeats') || 5,
+  };
+}
+
+// ---------- 알고리즘 실행 ----------
+
+function showAstarResult(result) {
+  state.aPath = result.path;
+  showMetrics('a', result.metrics);
+  drawAll();
+}
+
+async function runAstar() {
+  const result = await requestAstar(readInputs());
+  showAstarResult(result);
+  if (result.metrics) {
+    const { expanded, cost } = result.metrics;
+    showStatus(`A*가 ${expanded}개 상태를 확인해 누적 비용 ${cost.toFixed(2)}의 경로를 찾았습니다.`, 'ok');
+  } else {
+    showStatus('A*: 목적지까지 도달 가능한 경로가 없습니다.', 'err');
+  }
+}
+
+async function runQLearning() {
+  const inputs = readInputs();
+  const result = await requestQLearning(inputs);
+  state.qPath = result.path;
+  state.qMap = { values: result.stateValues, actions: result.bestActions };
+  drawAll();
+  drawChart(result.episodeCosts);
+  showMetrics('q', result.metrics);
+  showTrainingStats(result.successRate, result.averageCost);
+  if (result.metrics) {
+    showStatus(`Q-learning이 ${inputs.settings.episodes.toLocaleString()}회 학습 후 누적 비용 ${result.metrics.cost.toFixed(2)}의 정책 경로를 만들었습니다.`, 'ok');
+  } else {
+    showStatus('Q-learning은 학습을 마쳤지만 현재 정책이 목적지에 도달하지 못했습니다.', 'err');
+  }
+}
+
+async function runBoth() {
+  await runAstar();
+  await runQLearning();
+}
+
+async function runRepeat() {
+  const result = await requestRepeat(readInputs());
+  showAstarResult(result.astar);
+  showRepeatResult(result);
+  if (result.stats) {
+    showStatus(`${result.count}개 시드로 반복 학습을 마쳤습니다. 개별 실행 대신 평균과 범위로 해석하세요.`, 'ok');
+  } else {
+    showStatus('반복 학습을 마쳤지만 모든 시드에서 목적지에 도달하지 못했습니다.', 'err');
+  }
+}
+
+// 계산이 끝날 때까지 화면을 잠그고, 오류가 나면 상태 칸에 표시합니다.
+function whileLocked(run, show = showStatus) {
+  return async () => {
+    const main = document.querySelector('main');
+    main.inert = true;
+    show('파이썬에서 계산 중입니다…');
+    try {
+      await run();
+    } catch (error) {
+      show(error.message, 'err');
+    } finally {
+      main.inert = false;
+    }
+  };
+}
+
+$('runA').onclick = whileLocked(runAstar);
+$('trainQ').onclick = whileLocked(runQLearning);
+$('runBoth').onclick = whileLocked(runBoth);
+$('runRepeat').onclick = whileLocked(runRepeat);
+
+// ---------- 조건 변화 그래프 ----------
+
+function showSweepStatus(message, type = '') {
+  $('sweepStatus').textContent = message;
+  $('sweepStatus').className = 'status ' + type;
+}
+
+$('runSweep').onclick = whileLocked(async () => {
+  const seedCount = Math.max(1, Math.min(20, Math.floor(numberOf('sweepSeeds')) || 3));
+  try {
+    await runSweep(readInputs(), $('sweepCondition').value, seedCount, showSweepStatus);
+  } catch (error) {
+    clearSweep(); // 이전 조건의 그래프가 남아 있지 않게 지웁니다.
+    throw error;
+  }
+  showSweepStatus(`단계마다 시드 ${seedCount}개로 비교했습니다. 그래프에 마우스를 올리면 값을 볼 수 있습니다.`, 'ok');
+}, showSweepStatus);
+
+function resetSweep() {
+  clearSweep();
+  showSweepStatus('조건을 고르고 ‘그래프 만들기’를 누르세요.');
+}
+
+// ---------- 지도 불러오기 ----------
+
+function refreshAfterLoad() {
+  drawAll();
+  drawChart([]);
+  clearResults();
+  resetSweep();
+}
+
+function showExampleMap() {
+  loadExampleMap();
+  refreshAfterLoad();
+  showStatus('예시 지도를 불러왔습니다.');
+}
+
+$('preset').onclick = showExampleMap;
+
+$('preset2').onclick = () => {
+  loadExperimentMap();
+  $('rows').value = state.rows;
+  $('cols').value = state.cols;
+  refreshAfterLoad();
+  showStatus('실험 지도: 윗길 13보(혼잡 5칸), 가운뎃길 21보(경사 5칸), 아랫길 27보(선호 5칸). 예상 비용은 13+5×혼잡, 21+5×경사, 27-5×선호감소입니다.');
+};
+
+$('clear').onclick = () => {
+  loadEmptyMap(state.rows, state.cols);
+  refreshAfterLoad();
+};
+
+$('resize').onclick = () => {
+  loadEmptyMap(numberOf('rows'), numberOf('cols'));
+  refreshAfterLoad();
+};
+
+// ---------- 지도 편집 ----------
+
+const PAINT_TYPES = {
+  wall: TYPES.WALL,
+  crowd: TYPES.CROWD,
+  slope: TYPES.SLOPE,
+  preferred: TYPES.PREFERRED,
+  normal: TYPES.NORMAL,
+  erase: TYPES.NORMAL,
+};
+
+const canvas = $('grid');
+let tool = 'start';
+let dragging = false;
+
+function cellAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    r: Math.floor((event.clientY - rect.top) / rect.height * state.rows),
+    c: Math.floor((event.clientX - rect.left) / rect.width * state.cols),
+  };
+}
+
+function editCell(event) {
+  const { r, c } = cellAt(event);
+  if (!isInside(r, c)) return;
+
+  if (tool === 'start' || tool === 'goal') {
+    state[tool] = { r, c };
+    state.cells[r][c] = TYPES.NORMAL;
+  } else {
+    state.cells[r][c] = PAINT_TYPES[tool];
+  }
+  if (samePosition(state.start, state.goal)) moveGoalToNeighbor();
+
+  clearPaths();
+  drawAll();
+  clearResults();
+  resetSweep();
+}
+
+// 출발점과 목적지가 겹치면 목적지를 주변의 빈 칸으로 옮깁니다.
+function moveGoalToNeighbor() {
+  const { r, c } = state.goal;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const next = { r: r + dr, c: c + dc };
+      const isFree = isInside(next.r, next.c) && state.cells[next.r][next.c] !== TYPES.WALL;
+      if ((dr || dc) && isFree) {
+        state.goal = next;
+        return;
+      }
+    }
+  }
+}
+
+canvas.addEventListener('pointerdown', event => {
+  dragging = true;
+  canvas.setPointerCapture(event.pointerId);
+  editCell(event);
+});
+canvas.addEventListener('pointermove', event => {
+  if (dragging && tool in PAINT_TYPES) editCell(event);
+});
+canvas.addEventListener('pointerup', () => { dragging = false; });
+
+$('tools').addEventListener('click', event => {
+  if (!event.target.dataset.tool) return;
+  tool = event.target.dataset.tool;
+  for (const button of document.querySelectorAll('.tool')) {
+    button.classList.toggle('active', button.dataset.tool === tool);
+  }
+});
+
+// ---------- 탭과 슬라이더 ----------
+
+document.querySelector('.tabs').addEventListener('click', event => {
+  const { tab } = event.target.dataset;
+  if (!tab) return;
+  for (const button of document.querySelectorAll('.tabs button')) {
+    button.classList.toggle('active', button === event.target);
+  }
+  $('mapTab').classList.toggle('hidden', tab !== 'map');
+  $('qmapTab').classList.toggle('hidden', tab !== 'qmap');
+  drawAll();
+});
+
+window.addEventListener('resize', () => {
+  drawAll();
+  drawSweep();
+});
+
+function bindSlider(inputId, outputId, format) {
+  const update = () => { $(outputId).textContent = format(numberOf(inputId)); };
+  $(inputId).addEventListener('input', update);
+  update();
+}
+
+const decimals = digits => value => value.toFixed(digits);
+bindSlider('baseCost', 'vBase', decimals(1));
+bindSlider('crowdCost', 'vCrowd', decimals(1));
+bindSlider('slopeCost', 'vSlope', decimals(1));
+bindSlider('preferredBonus', 'vPreferred', value => (value * 100).toFixed(0) + '%');
+bindSlider('alpha', 'vAlpha', decimals(2));
+bindSlider('gamma', 'vGamma', decimals(2));
+bindSlider('epsilon', 'vEpsilon', decimals(2));
+bindSlider('decay', 'vDecay', decimals(3));
+
+showExampleMap();

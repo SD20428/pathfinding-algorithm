@@ -1,0 +1,354 @@
+:root {
+  --bg: #f5f7fb;
+  --panel: #fff;
+  --ink: #172033;
+  --muted: #667085;
+  --line: #d8deea;
+  --accent: #315efb;
+  --soft: #eef2ff;
+  --danger: #d92d20;
+  --ok: #027a48;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui,-apple-system,"Noto Sans KR",Segoe UI,sans-serif;
+}
+
+header {
+  background: #101828;
+  color: white;
+  padding: 22px 28px;
+}
+
+header h1 {
+  font-size: 22px;
+  margin: 0 0 6px;
+}
+
+header p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+main {
+  max-width: 1450px;
+  margin: 18px auto;
+  padding: 0 18px;
+  display: grid;
+  grid-template-columns: 340px minmax(560px,1fr) 360px;
+  gap: 16px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 2px 10px rgba(16,24,40,.04);
+}
+
+h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+h3 {
+  font-size: 14px;
+  margin: 16px 0 8px;
+}
+
+.small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.controls {
+  display: grid;
+  gap: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 82px;
+  align-items: center;
+  gap: 8px;
+}
+
+.row label {
+  font-size: 13px;
+}
+
+.row input[type=number] {
+  width: 100%;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+input[type=range] {
+  width: 100%;
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+  color: #344054;
+  font-size: 12px;
+  text-align: right;
+}
+
+button {
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  color: white;
+}
+
+button.secondary {
+  background: #eef2f6;
+  color: #344054;
+}
+
+button.warn {
+  background: #fff1f0;
+  color: var(--danger);
+  border: 1px solid #fecdca;
+}
+
+.button-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.tool {
+  border: 1px solid var(--line);
+  background: white;
+  color: #344054;
+  font-size: 12px;
+}
+
+.tool.active {
+  outline: 2px solid var(--accent);
+  background: var(--soft);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: #475467;
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,.15);
+}
+
+.canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: auto;
+}
+
+#grid {
+  border: 1px solid #98a2b3;
+  border-radius: 6px;
+  max-width: 100%;
+  touch-action: none;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stat {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.stat b {
+  display: block;
+  font-size: 18px;
+  margin-top: 2px;
+}
+
+.stat span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.compare th, .compare td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 5px;
+  text-align: right;
+}
+
+.compare th:first-child, .compare td:first-child {
+  text-align: left;
+}
+
+#chart {
+  width: 100%;
+  height: 210px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.status {
+  padding: 9px;
+  border-radius: 8px;
+  background: #f2f4f7;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.status.ok {
+  background: #ecfdf3;
+  color: var(--ok);
+}
+
+.status.err {
+  background: #fef3f2;
+  color: var(--danger);
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tabs button {
+  font-size: 12px;
+  padding: 7px 9px;
+}
+
+.tabs button.active {
+  background: #344054;
+  color: white;
+}
+
+.hidden {
+  display: none;
+}
+
+@media(max-width:1120px) {
+  main {
+    grid-template-columns: 320px 1fr;
+  }
+  .right {
+    grid-column: 1/-1;
+  }
+}
+
+@media(max-width:760px) {
+  main {
+    display: block;
+  }
+  .panel {
+    margin-bottom: 12px;
+  }
+}
+
+/* 파이썬이 계산하는 동안 화면을 잠급니다. */
+main[inert] {
+  opacity: .6;
+}
+
+/* 하단: 조건 변화 그래프 */
+.wide {
+  grid-column: 1/-1;
+}
+
+.sweep-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 13px;
+}
+
+.sweep-controls select, .sweep-controls input {
+  margin-left: 6px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.sweep-chart {
+  position: relative;
+  margin-top: 8px;
+}
+
+#sweepChart {
+  display: block;
+  width: 100%;
+  height: 340px;
+}
+
+#sweepTooltip {
+  position: absolute;
+  top: 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 10px rgba(16,24,40,.12);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  pointer-events: none;
+}
+
+#sweepSummary {
+  margin: 12px 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* 아이디 선택자보다 우선해야 숨겨집니다. */
+#sweepTooltip.hidden {
+  display: none;
+}

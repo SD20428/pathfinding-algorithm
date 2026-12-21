@@ -1,0 +1,38 @@
+# 경로 탐색 시뮬레이터
+
+A*와 Q-learning을 같은 지도에서 비교합니다. 화면은 HTML, 계산은 Python이 담당합니다.
+
+## 실행
+
+1. [Python](https://www.python.org/downloads/) 3.9 이상을 설치합니다. 추가 라이브러리는 필요 없습니다.
+2. `start.bat`을 더블클릭하면 브라우저가 열립니다. (직접 실행: `py server.py`)
+
+사용하는 동안 검은 창(서버)을 닫지 마세요. 서버가 켜져 있으면 `ui/index.html`을 직접 열어도 됩니다.
+
+## 구조
+
+| 버튼 | 주소 | Python 파일 |
+|---|---|---|
+| A* 경로 계산 | `/api/astar` | `algorithms/astar.py` |
+| Q-learning 학습 | `/api/q-learning` | `algorithms/q_learning.py` |
+| 여러 시드로 반복 실행, 조건 변화 그래프 | `/api/repeat` | `algorithms/repeat_experiment.py` |
+
+- `algorithms/grid_map.py`: 지도, 이동 가능 칸, 비용 계산 (공통)
+- `algorithms/random_generator.py`: 시드로 재현되는 난수
+- `server.py`: 화면의 요청을 받아 위 알고리즘을 실행
+- `ui/index.html`, `ui/style.css`: 화면 구성과 모양
+- `ui/app.js`(버튼·편집), `state.js`(지도), `draw.js`(그리기), `results.js`(결과 표), `sweep.js`(조건 변화 그래프), `api.js`(Python 호출)
+
+## 알고리즘 추가
+
+1. `algorithms/`에 `run(grid)` 함수가 있는 파일을 만듭니다.
+2. `server.py`의 `ROUTES`에 주소를 등록합니다.
+3. `ui/api.js`에 호출 함수를, `ui/index.html`과 `ui/app.js`에 버튼을 추가합니다.
+
+## 테스트
+
+기존 HTML 버전과 계산 결과가 같은지 확인합니다.
+
+```
+py -m unittest discover tests
+```
