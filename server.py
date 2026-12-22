@@ -10,7 +10,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from algorithms import astar, q_learning, repeat_experiment
+from algorithms import astar, bfs, dijkstra, q_learning, repeat_experiment
 from algorithms.grid_map import Costs, GridMap
 
 HOST = "127.0.0.1"  # 이 컴퓨터에서만 접속 가능
@@ -45,6 +45,14 @@ def read_settings(data):
 
 # ---------- 주소마다 알고리즘 하나를 실행 ----------
 
+def handle_bfs(data):
+    return bfs.run(read_grid(data))
+
+
+def handle_dijkstra(data):
+    return dijkstra.run(read_grid(data))
+
+
 def handle_astar(data):
     return astar.run(read_grid(data))
 
@@ -61,6 +69,8 @@ def handle_repeat(data):
 
 
 ROUTES = {
+    "/api/bfs": handle_bfs,
+    "/api/dijkstra": handle_dijkstra,
     "/api/astar": handle_astar,
     "/api/q-learning": handle_q_learning,
     "/api/repeat": handle_repeat,

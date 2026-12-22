@@ -2,7 +2,8 @@
 
 const REPEAT_GUIDE = '여러 시드로 반복 실행을 누르면 시드마다 학습을 다시 수행하여 평균·최솟값·최댓값과 A* 최적 경로 도달 횟수를 보여줍니다.';
 
-const shown = { a: null, q: null }; // 표에 표시 중인 지표 (a: A*, q: Q-learning)
+// 표에 표시 중인 지표 (b: BFS, d: 다익스트라, a: A*, q: Q-learning)
+const shown = { b: null, d: null, a: null, q: null };
 
 const setText = (id, text) => { document.getElementById(id).textContent = text; };
 
@@ -11,7 +12,7 @@ export function showStatus(message, type = '') {
   document.getElementById('status').className = 'status ' + type;
 }
 
-// column은 'a' 또는 'q', metrics는 파이썬이 보낸 지표(경로가 없으면 null)입니다.
+// column은 shown의 이름 중 하나, metrics는 파이썬이 보낸 지표(경로가 없으면 null)입니다.
 export function showMetrics(column, metrics) {
   shown[column] = metrics;
   setText(column + 'Exists', metrics ? '예' : '아니오');
@@ -20,19 +21,21 @@ export function showMetrics(column, metrics) {
   setText(column + 'Crowd', metrics?.crowd ?? '-');
   setText(column + 'Slope', metrics?.slope ?? '-');
   setText(column + 'Pref', metrics?.preferred ?? '-');
-  setText(column + 'Expanded', metrics?.expanded ?? '-');
-  setText(column + 'Time', metrics ? metrics.time.toFixed(1) + ' ms' : '-');
-  showGap();
+  // Q-learning은 칸을 확장하지 않으므로 expanded에 학습 횟수가 들어 있습니다.
+  const unit = column === 'q' ? '회 학습' : '';
+  setText(column + 'Expanded', metrics ? metrics.expanded + unit : '-');
+  setText(column + 'Time', metrics ? metrics.time.toFixed(1) + '\u00a0ms' : '-');
+  for (const other of ['b', 'd', 'q']) showGap(other);
 }
 
-function showGap() {
-  if (!shown.a || !shown.q) {
-    setText('qGap', '-');
+function showGap(column) {
+  if (!shown.a || !shown[column]) {
+    setText(column + 'Gap', '-');
     return;
   }
-  const gap = (shown.q.cost - shown.a.cost) / shown.a.cost * 100;
+  const gap = (shown[column].cost - shown.a.cost) / shown.a.cost * 100;
   const text = gap.toFixed(1);
-  setText('qGap', (Number(text) > 0 ? '+' : '') + text.replace(/^-0\.0$/, '0.0') + '%');
+  setText(column + 'Gap', (Number(text) > 0 ? '+' : '') + text.replace(/^-0\.0$/, '0.0') + '%');
 }
 
 export function showTrainingStats(successRate, averageCost) {
@@ -59,8 +62,7 @@ export function showRepeatResult(result) {
 }
 
 export function clearResults() {
-  showMetrics('a', null);
-  showMetrics('q', null);
+  for (const column of Object.keys(shown)) showMetrics(column, null);
   setText('repeatBox', REPEAT_GUIDE);
   setText('successRate', '-');
   setText('avgCost', '-');

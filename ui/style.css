@@ -218,6 +218,7 @@ button.warn {
 }
 
 .compare th, .compare td {
+  word-break: keep-all;
   border-bottom: 1px solid var(--line);
   padding: 8px 5px;
   text-align: right;

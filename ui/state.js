@@ -9,8 +9,10 @@ export const state = {
   cells: [],
   start: { r: 1, c: 1 },
   goal: { r: 10, c: 14 },
-  aPath: [],
-  qPath: [],
+  bPath: [], // BFS
+  dPath: [], // 다익스트라
+  aPath: [], // A*
+  qPath: [], // Q-learning
   qMap: null, // Q-learning 학습 후: { values, actions }
 };
 
@@ -19,6 +21,8 @@ export const samePosition = (a, b) => a.r === b.r && a.c === b.c;
 export const isInside = (r, c) => r >= 0 && c >= 0 && r < state.rows && c < state.cols;
 
 export function clearPaths() {
+  state.bPath = [];
+  state.dPath = [];
   state.aPath = [];
   state.qPath = [];
   state.qMap = null;

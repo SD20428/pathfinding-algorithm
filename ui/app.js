@@ -1,6 +1,6 @@
 // 화면의 시작점: 버튼과 입력을 연결합니다. 경로 계산은 모두 파이썬이 합니다.
 
-import { requestAstar, requestQLearning, requestRepeat } from './api.js';
+import { requestAstar, requestBfs, requestDijkstra, requestQLearning, requestRepeat } from './api.js';
 import { drawAll, drawChart } from './draw.js';
 import { clearResults, showMetrics, showRepeatResult, showStatus, showTrainingStats } from './results.js';
 import {
@@ -40,20 +40,28 @@ function readInputs() {
 
 // ---------- 알고리즘 실행 ----------
 
-function showAstarResult(result) {
-  state.aPath = result.path;
-  showMetrics('a', result.metrics);
+// 지도를 아는 탐색 알고리즘. 이름은 결과 표의 열(bCost, dCost, aCost ...)과 같습니다.
+const SEARCHES = {
+  b: { name: 'BFS', request: requestBfs },
+  d: { name: '다익스트라', request: requestDijkstra },
+  a: { name: 'A*', request: requestAstar },
+};
+
+function showSearchResult(column, result) {
+  state[column + 'Path'] = result.path;
+  showMetrics(column, result.metrics);
   drawAll();
 }
 
-async function runAstar() {
-  const result = await requestAstar(readInputs());
-  showAstarResult(result);
+async function runSearch(column) {
+  const { name, request } = SEARCHES[column];
+  const result = await request(readInputs());
+  showSearchResult(column, result);
   if (result.metrics) {
     const { expanded, cost } = result.metrics;
-    showStatus(`A*가 ${expanded}개 상태를 확인해 누적 비용 ${cost.toFixed(2)}의 경로를 찾았습니다.`, 'ok');
+    showStatus(`${name}가 ${expanded}개 칸을 확인해 누적 비용 ${cost.toFixed(2)}의 경로를 찾았습니다.`, 'ok');
   } else {
-    showStatus('A*: 목적지까지 도달 가능한 경로가 없습니다.', 'err');
+    showStatus(`${name}: 목적지까지 도달 가능한 경로가 없습니다.`, 'err');
   }
 }
 
@@ -73,14 +81,14 @@ async function runQLearning() {
   }
 }
 
-async function runBoth() {
-  await runAstar();
+async function runAll() {
+  for (const column of Object.keys(SEARCHES)) await runSearch(column);
   await runQLearning();
 }
 
 async function runRepeat() {
   const result = await requestRepeat(readInputs());
-  showAstarResult(result.astar);
+  showSearchResult('a', result.astar);
   showRepeatResult(result);
   if (result.stats) {
     showStatus(`${result.count}개 시드로 반복 학습을 마쳤습니다. 개별 실행 대신 평균과 범위로 해석하세요.`, 'ok');
@@ -105,9 +113,11 @@ function whileLocked(run, show = showStatus) {
   };
 }
 
-$('runA').onclick = whileLocked(runAstar);
+$('runB').onclick = whileLocked(() => runSearch('b'));
+$('runD').onclick = whileLocked(() => runSearch('d'));
+$('runA').onclick = whileLocked(() => runSearch('a'));
 $('trainQ').onclick = whileLocked(runQLearning);
-$('runBoth').onclick = whileLocked(runBoth);
+$('runAll').onclick = whileLocked(runAll);
 $('runRepeat').onclick = whileLocked(runRepeat);
 
 // ---------- 조건 변화 그래프 ----------

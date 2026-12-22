@@ -39,15 +39,16 @@ function drawCell(ctx, r, c, size, color) {
   ctx.strokeRect(c * size, r * size, size, size);
 }
 
+// 네 경로가 겹쳐도 모두 보이도록 offset만큼 비켜서 그립니다.
 function drawPath(ctx, path, color, size, offset) {
   if (path.length < 2) return;
   ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(3, size * 0.16);
+  ctx.lineWidth = Math.max(3, size * 0.12);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
   for (const { r, c } of path) {
-    ctx.lineTo((c + 0.5) * size + offset, (r + 0.5) * size + offset);
+    ctx.lineTo((c + 0.5) * size + offset, (r + 0.5) * size - offset);
   }
   ctx.stroke();
 }
@@ -77,8 +78,11 @@ function drawMap() {
   const ctx = mapCanvas.getContext('2d');
   const size = fitCanvas(mapCanvas);
   forEachCell((r, c) => drawCell(ctx, r, c, size, CELL_COLORS[state.cells[r][c]]));
-  drawPath(ctx, state.aPath, '#101828', size, -2);
-  drawPath(ctx, state.qPath, '#e31b54', size, 2);
+  const gap = size * 0.14;
+  drawPath(ctx, state.bPath, '#0e9384', size, -1.5 * gap);
+  drawPath(ctx, state.dPath, '#b54708', size, -0.5 * gap);
+  drawPath(ctx, state.aPath, '#101828', size, 0.5 * gap);
+  drawPath(ctx, state.qPath, '#e31b54', size, 1.5 * gap);
   drawStartAndGoal(ctx, size);
 }
 

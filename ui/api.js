@@ -16,6 +16,8 @@ async function callPython(path, data) {
   return body;
 }
 
+export const requestBfs = data => callPython('/api/bfs', data);               // algorithms/bfs.py
+export const requestDijkstra = data => callPython('/api/dijkstra', data);     // algorithms/dijkstra.py
 export const requestAstar = data => callPython('/api/astar', data);           // algorithms/astar.py
 export const requestQLearning = data => callPython('/api/q-learning', data);  // algorithms/q_learning.py
 export const requestRepeat = data => callPython('/api/repeat', data);         // algorithms/repeat_experiment.py

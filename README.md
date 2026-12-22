@@ -1,6 +1,6 @@
 # 경로 탐색 시뮬레이터
 
-A*와 Q-learning을 같은 지도에서 비교합니다. 화면은 HTML, 계산은 Python이 담당합니다.
+BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 화면은 HTML, 계산은 Python이 담당합니다.
 
 ## 실행
 
@@ -13,11 +13,14 @@ A*와 Q-learning을 같은 지도에서 비교합니다. 화면은 HTML, 계산�
 
 | 버튼 | 주소 | Python 파일 |
 |---|---|---|
+| BFS 경로 계산 | `/api/bfs` | `algorithms/bfs.py` |
+| 다익스트라 경로 계산 | `/api/dijkstra` | `algorithms/dijkstra.py` |
 | A* 경로 계산 | `/api/astar` | `algorithms/astar.py` |
 | Q-learning 학습 | `/api/q-learning` | `algorithms/q_learning.py` |
 | 여러 시드로 반복 실행, 조건 변화 그래프 | `/api/repeat` | `algorithms/repeat_experiment.py` |
 
 - `algorithms/grid_map.py`: 지도, 이동 가능 칸, 비용 계산 (공통)
+- `algorithms/search_runner.py`: BFS, 다익스트라, A*의 실행 시간과 결과 정리 (공통)
 - `algorithms/random_generator.py`: 시드로 재현되는 난수
 - `server.py`: 화면의 요청을 받아 위 알고리즘을 실행
 - `ui/index.html`, `ui/style.css`: 화면 구성과 모양
@@ -31,7 +34,7 @@ A*와 Q-learning을 같은 지도에서 비교합니다. 화면은 HTML, 계산�
 
 ## 테스트
 
-기존 HTML 버전과 계산 결과가 같은지 확인합니다.
+A*와 Q-learning은 기존 HTML 버전과 계산 결과가 같은지, BFS와 다익스트라는 A*와 비교해 이론대로 동작하는지 확인합니다.
 
 ```
 py -m unittest discover tests
