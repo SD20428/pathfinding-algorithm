@@ -54,6 +54,22 @@ export function loadExampleMap() {
   put(state.goal.r, state.goal.c, TYPES.NORMAL);
 }
 
+// 비교용 지도(maps.js): 글자로 그린 지도를 칸 번호로 바꿉니다.
+const MARKS = {
+  '.': TYPES.NORMAL, S: TYPES.NORMAL, G: TYPES.NORMAL,
+  '#': TYPES.WALL, C: TYPES.CROWD, L: TYPES.SLOPE, P: TYPES.PREFERRED,
+};
+
+export function loadDrawnMap(text) {
+  const rows = text.trim().split(/\s+/);
+  loadEmptyMap(rows.length, rows[0].length);
+  rows.forEach((row, r) => [...row].forEach((mark, c) => {
+    state.cells[r][c] = MARKS[mark];
+    if (mark === 'S') state.start = { r, c };
+    if (mark === 'G') state.goal = { r, c };
+  }));
+}
+
 // 실험 지도: 윗길(2행), 가운뎃길(6행), 아랫길(9행)만 뚫려 있습니다.
 export function loadExperimentMap() {
   loadEmptyMap(12, 16);

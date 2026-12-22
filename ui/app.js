@@ -2,10 +2,11 @@
 
 import { requestAstar, requestBfs, requestDijkstra, requestQLearning, requestRepeat } from './api.js';
 import { drawAll, drawChart } from './draw.js';
+import { COMPARISON_MAPS } from './maps.js';
 import { clearResults, showMetrics, showRepeatResult, showStatus, showTrainingStats } from './results.js';
 import {
   TYPES, state, samePosition, isInside,
-  clearPaths, loadEmptyMap, loadExampleMap, loadExperimentMap,
+  clearPaths, loadDrawnMap, loadEmptyMap, loadExampleMap, loadExperimentMap,
 } from './state.js';
 import { clearSweep, drawSweep, runSweep } from './sweep.js';
 
@@ -145,7 +146,11 @@ function resetSweep() {
 
 // ---------- 지도 불러오기 ----------
 
-function refreshAfterLoad() {
+// note는 지도에서 무엇을 비교하면 좋은지 알려 주는 설명입니다.
+function refreshAfterLoad(note = '') {
+  $('rows').value = state.rows;
+  $('cols').value = state.cols;
+  $('mapNote').textContent = note;
   drawAll();
   drawChart([]);
   clearResults();
@@ -162,11 +167,21 @@ $('preset').onclick = showExampleMap;
 
 $('preset2').onclick = () => {
   loadExperimentMap();
-  $('rows').value = state.rows;
-  $('cols').value = state.cols;
-  refreshAfterLoad();
+  refreshAfterLoad('실험 지도는 윗길(13보·혼잡 5칸), 가운뎃길(21보·경사 5칸), 아랫길(27보·선호 5칸)의 세 경로만 있어, 비용 가중치를 바꾸면 선택 경로가 실제로 바뀝니다.');
   showStatus('실험 지도: 윗길 13보(혼잡 5칸), 가운뎃길 21보(경사 5칸), 아랫길 27보(선호 5칸). 예상 비용은 13+5×혼잡, 21+5×경사, 27-5×선호감소입니다.');
 };
+
+for (const map of COMPARISON_MAPS) {
+  const button = document.createElement('button');
+  button.className = 'secondary';
+  button.textContent = map.name;
+  button.onclick = () => {
+    loadDrawnMap(map.rows);
+    refreshAfterLoad(map.note);
+    showStatus(`비교용 지도 ‘${map.name}’을(를) 불러왔습니다.`);
+  };
+  $('comparisonMaps').append(button);
+}
 
 $('clear').onclick = () => {
   loadEmptyMap(state.rows, state.cols);

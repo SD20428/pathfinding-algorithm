@@ -24,7 +24,19 @@ BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 화
 - `algorithms/random_generator.py`: 시드로 재현되는 난수
 - `server.py`: 화면의 요청을 받아 위 알고리즘을 실행
 - `ui/index.html`, `ui/style.css`: 화면 구성과 모양
-- `ui/app.js`(버튼·편집), `state.js`(지도), `draw.js`(그리기), `results.js`(결과 표), `sweep.js`(조건 변화 그래프), `api.js`(Python 호출)
+- `ui/app.js`(버튼·편집), `state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `results.js`(결과 표), `sweep.js`(조건 변화 그래프), `api.js`(Python 호출)
+
+## 비교용 지도
+
+| 지도 | 비교하기 좋은 점 |
+|---|---|
+| 넓은 평지 | A*와 다익스트라의 확장한 칸 수 |
+| 비용 함정 | 비용을 보지 않는 BFS의 한계 |
+| 막다른 길 | 추정이 빗나갈 때 줄어드는 A*의 이점 |
+| 미로 | 경로가 하나뿐일 때의 탐색량과 학습 과정 |
+| 복합 도심 | Q-learning이 최소비용 경로에 도달하는지 여부 |
+
+`ui/maps.js`의 목록에 글자로 그린 지도를 넣으면 버튼이 자동으로 추가됩니다.
 
 ## 알고리즘 추가
 
@@ -34,7 +46,7 @@ BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 화
 
 ## 테스트
 
-A*와 Q-learning은 기존 HTML 버전과 계산 결과가 같은지, BFS와 다익스트라는 A*와 비교해 이론대로 동작하는지 확인합니다.
+A*와 Q-learning은 기존 HTML 버전과 계산 결과가 같은지, BFS와 다익스트라는 A*와 비교해 이론대로 동작하는지, 비교용 지도는 의도한 차이를 보여 주는지 확인합니다.
 
 ```
 py -m unittest discover tests
