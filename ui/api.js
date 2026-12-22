@@ -21,3 +21,5 @@ export const requestDijkstra = data => callPython('/api/dijkstra', data);     //
 export const requestAstar = data => callPython('/api/astar', data);           // algorithms/astar.py
 export const requestQLearning = data => callPython('/api/q-learning', data);  // algorithms/q_learning.py
 export const requestRepeat = data => callPython('/api/repeat', data);         // algorithms/repeat_experiment.py
+export const requestDynamic = data => callPython('/api/dynamic', data);       // algorithms/dynamic.py
+export const requestLarge = data => callPython('/api/large', data);           // algorithms/large_grid.py

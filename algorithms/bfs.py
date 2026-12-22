@@ -9,7 +9,7 @@ from collections import deque
 from .search_runner import rebuild_path, run_search
 
 
-def find_path(grid):
+def find_path(grid, trace=None):
     """(경로, 확장한 칸 수)를 반환합니다. 길이 없으면 경로는 None입니다."""
     came_from = {}          # 바로 이전 칸
     found = {grid.start}    # 대기열에 넣은 적이 있는 칸
@@ -19,6 +19,8 @@ def find_path(grid):
     while queue:
         current = queue.popleft()
         expanded += 1
+        if trace is not None:
+            trace.append(current)
         if current == grid.goal:
             return rebuild_path(came_from, current), expanded
 

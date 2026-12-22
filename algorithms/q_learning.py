@@ -31,13 +31,15 @@ class StartBlockedError(Exception):
     """갈 수 있는 칸이 없어 학습할 수 없는 경우."""
 
 
-def train(grid, settings, seed):
+def train(grid, settings, seed, q=None):
     """학습을 수행하고 (Q표, 에피소드별 비용)을 반환합니다.
 
     목적지에 도착하지 못한 에피소드의 비용은 None입니다.
+    q에 이미 학습한 Q표를 넣으면 이어서 학습합니다. (동적 상황용)
     """
     random = create_random(seed)
-    q = [[0.0] * len(grid.actions) for _ in grid.cells]
+    if q is None:
+        q = [[0.0] * len(grid.actions) for _ in grid.cells]
     epsilon = settings.epsilon
     episode_costs = []
 

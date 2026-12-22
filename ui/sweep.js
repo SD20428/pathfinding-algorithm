@@ -2,17 +2,22 @@
 // 계산은 값마다 파이썬의 반복 실험(algorithms/repeat_experiment.py)을 호출해서 합니다.
 
 import { requestRepeat } from './api.js';
+import { saveCsv } from './tools.js';
 
 const asNumber = value => value.toLocaleString();
 const asPercent = value => Math.round(value * 100) + '%';
 
+// even이 true면 값의 크기와 상관없이 같은 간격으로 그립니다.
 // group은 파이썬에 보내는 입력에서 이 조건이 들어 있는 위치입니다.
 const CONDITIONS = {
   crowd: { label: '혼잡 추가 비용', group: 'costs', values: [0, 1, 2, 3, 4, 6, 8, 10, 12], format: asNumber },
   slope: { label: '경사 추가 비용', group: 'costs', values: [0, 1, 2, 3, 4, 6, 8, 10, 12], format: asNumber },
   preferred: { label: '선호 구역 비용 감소', group: 'costs', values: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], format: asPercent },
-  gamma: { label: '할인율 γ', group: 'settings', values: [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.99], format: asNumber },
-  episodes: { label: '학습 에피소드', group: 'settings', values: [100, 500, 1000, 2000, 3000, 4000, 5000], format: asNumber },
+  gamma: { label: '할인율 γ', group: 'settings', values: [0.5, 0.6, 0.7, 0.8, 0.85, 0.92, 0.95, 0.99, 1], format: asNumber },
+  episodes: { label: '학습 에피소드', group: 'settings', values: [100, 500, 1000, 2000, 5000, 10000], format: asNumber, even: true },
+  epsilon: { label: '초기 탐험률 ε', group: 'settings', values: [0.05, 0.2, 0.4, 0.6, 0.8, 1], format: asNumber },
+  decay: { label: '탐험률 감소', group: 'settings', values: [0.98, 0.99, 0.995, 0.999, 0.9995, 1], format: value => String(value), even: true },
+  alpha: { label: '학습률 α', group: 'settings', values: [0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1], format: asNumber },
 };
 
 const ASTAR_COLOR = '#101828'; // 지도의 경로 색과 같습니다.
@@ -58,6 +63,22 @@ export async function runSweep(inputs, conditionKey, seedCount, onProgress) {
   showTable();
 }
 
+export function saveSweep() {
+  const { condition, points } = current;
+  saveCsv(points.map(p => ({
+    조건: condition.label,
+    값: p.value,
+    'A* 비용': p.astarCost,
+    'A* 이동 횟수': p.astarSteps,
+    'Q-learning 평균 비용': p.q?.mean ?? '',
+    'Q-learning 최소 비용': p.q?.min ?? '',
+    'Q-learning 최대 비용': p.q?.max ?? '',
+    '최소비용 도달': p.optimalCount,
+    '도달 실패': p.failures,
+    '시드 수': p.count,
+  })), `조건변화_${condition.label}`);
+}
+
 export function clearSweep() {
   current = null;
   document.getElementById('sweepResult').classList.add('hidden');
@@ -85,14 +106,15 @@ function makeScales() {
   const { condition, points } = current;
   const width = chart.clientWidth;
   const ticks = makeTicks(Math.max(...points.flatMap(p => [p.astarCost, p.q?.max ?? 0])));
-  const first = condition.values[0];
-  const range = condition.values.at(-1) - first;
+  const place = value => (condition.even ? condition.values.indexOf(value) : value);
+  const first = place(condition.values[0]);
+  const range = place(condition.values.at(-1)) - first;
   const plotWidth = width - MARGIN.left - MARGIN.right;
   const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
   return {
     width,
     ticks,
-    x: value => MARGIN.left + plotWidth * (value - first) / range,
+    x: value => MARGIN.left + plotWidth * (place(value) - first) / range,
     y: cost => MARGIN.top + plotHeight * (1 - cost / ticks.at(-1)),
   };
 }

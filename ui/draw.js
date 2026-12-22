@@ -69,6 +69,50 @@ function drawMarker(ctx, { r, c }, text, color, size) {
   drawText(ctx, text, r, c, size, 'white', `bold ${Math.max(11, size * 0.34)}px sans-serif`);
 }
 
+// 동적 상황의 한 시점: 바뀐 지도 위에 지나온 길, 계획한 길, 현재 위치를 그립니다.
+// agents: [{ letter, color, slot, trail, plan }], slot은 겹치지 않게 비켜 그리는 순서(0~3)입니다.
+export function drawMoment({ cells, changed = [], agents = [] }) {
+  const ctx = mapCanvas.getContext('2d');
+  const size = fitCanvas(mapCanvas);
+  forEachCell((r, c) => drawCell(ctx, r, c, size, CELL_COLORS[cells[r][c]]));
+
+  const inset = Math.max(1.5, size * 0.06);
+  ctx.strokeStyle = '#d92d20';
+  ctx.lineWidth = inset * 1.5;
+  for (const { r, c } of changed) {
+    ctx.strokeRect(c * size + inset, r * size + inset, size - 2 * inset, size - 2 * inset);
+  }
+
+  const offsetOf = slot => (slot - 1.5) * size * 0.14;
+  for (const { color, slot, trail, plan } of agents) {
+    ctx.setLineDash([size * 0.12, size * 0.2]);
+    ctx.globalAlpha = 0.6;
+    drawPath(ctx, plan, color, size, offsetOf(slot));
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    drawPath(ctx, trail, color, size, offsetOf(slot));
+  }
+  ctx.lineWidth = 1;
+  drawStartAndGoal(ctx, size);
+
+  // 네 위치가 한 칸에 겹쳐도 보이도록 칸을 넷으로 나누어 놓습니다.
+  for (const { letter, color, slot, trail } of agents) {
+    const { r, c } = trail.at(-1);
+    const x = (c + (slot % 2 ? 0.74 : 0.26)) * size;
+    const y = (r + (slot > 1 ? 0.74 : 0.26)) * size;
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = 'white';
+    ctx.font = `bold ${Math.max(9, size * 0.26)}px sans-serif`;
+    ctx.fillText(letter, x, y + 0.5);
+  }
+}
+
 function drawStartAndGoal(ctx, size) {
   drawMarker(ctx, state.start, 'S', '#12b76a', size);
   drawMarker(ctx, state.goal, 'G', '#f04438', size);

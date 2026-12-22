@@ -2,13 +2,15 @@
 
 import { requestAstar, requestBfs, requestDijkstra, requestQLearning, requestRepeat } from './api.js';
 import { drawAll, drawChart } from './draw.js';
+import { drawDynamic, pauseDynamic, resetDynamic, setUpDynamic } from './dynamic.js';
+import { drawLarge, setUpLarge } from './large.js';
 import { COMPARISON_MAPS } from './maps.js';
 import { clearResults, showMetrics, showRepeatResult, showStatus, showTrainingStats } from './results.js';
 import {
   TYPES, state, samePosition, isInside,
   clearPaths, loadDrawnMap, loadEmptyMap, loadExampleMap, loadExperimentMap,
 } from './state.js';
-import { clearSweep, drawSweep, runSweep } from './sweep.js';
+import { clearSweep, drawSweep, runSweep, saveSweep } from './sweep.js';
 
 const $ = id => document.getElementById(id);
 const numberOf = id => Number($(id).value);
@@ -98,18 +100,22 @@ async function runRepeat() {
   }
 }
 
+function lockScreen(locked) {
+  document.querySelector('main').inert = locked;
+  $('modes').inert = locked;
+}
+
 // 계산이 끝날 때까지 화면을 잠그고, 오류가 나면 상태 칸에 표시합니다.
 function whileLocked(run, show = showStatus) {
   return async () => {
-    const main = document.querySelector('main');
-    main.inert = true;
+    lockScreen(true);
     show('파이썬에서 계산 중입니다…');
     try {
       await run();
     } catch (error) {
       show(error.message, 'err');
     } finally {
-      main.inert = false;
+      lockScreen(false);
     }
   };
 }
@@ -139,6 +145,8 @@ $('runSweep').onclick = whileLocked(async () => {
   showSweepStatus(`단계마다 시드 ${seedCount}개로 비교했습니다. 그래프에 마우스를 올리면 값을 볼 수 있습니다.`, 'ok');
 }, showSweepStatus);
 
+$('saveSweep').onclick = saveSweep;
+
 function resetSweep() {
   clearSweep();
   showSweepStatus('조건을 고르고 ‘그래프 만들기’를 누르세요.');
@@ -151,7 +159,8 @@ function refreshAfterLoad(note = '') {
   $('rows').value = state.rows;
   $('cols').value = state.cols;
   $('mapNote').textContent = note;
-  drawAll();
+  resetDynamic();
+  redraw();
   drawChart([]);
   clearResults();
   resetSweep();
@@ -229,7 +238,8 @@ function editCell(event) {
   if (samePosition(state.start, state.goal)) moveGoalToNeighbor();
 
   clearPaths();
-  drawAll();
+  resetDynamic();
+  redraw();
   clearResults();
   resetSweep();
 }
@@ -277,11 +287,11 @@ document.querySelector('.tabs').addEventListener('click', event => {
   }
   $('mapTab').classList.toggle('hidden', tab !== 'map');
   $('qmapTab').classList.toggle('hidden', tab !== 'qmap');
-  drawAll();
+  redraw();
 });
 
 window.addEventListener('resize', () => {
-  drawAll();
+  redraw();
   drawSweep();
 });
 
@@ -301,4 +311,40 @@ bindSlider('gamma', 'vGamma', decimals(2));
 bindSlider('epsilon', 'vEpsilon', decimals(2));
 bindSlider('decay', 'vDecay', decimals(3));
 
+// ---------- 상황 선택 ----------
+
+const MODES = ['static', 'dynamic', 'large'];
+let mode = 'static';
+
+function redraw() {
+  if (mode === 'static') drawAll();
+  if (mode === 'dynamic') drawDynamic();
+  if (mode === 'large') drawLarge();
+}
+
+function selectMode(next) {
+  mode = MODES.includes(next) ? next : 'static';
+  for (const part of document.querySelectorAll('[data-mode]')) {
+    part.classList.toggle('off', !part.dataset.mode.split(' ').includes(mode));
+  }
+  for (const button of document.querySelectorAll('#modes button')) {
+    const active = button.dataset.modeButton === mode;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active);
+  }
+  pauseDynamic();
+  if (mode === 'dynamic') document.querySelector('.tabs button[data-tab="map"]').click();
+  redraw();
+  if (mode === 'static') drawSweep();
+}
+
+$('modes').onclick = event => {
+  const button = event.target.closest('button');
+  if (button) location.hash = button.dataset.modeButton; // 주소에 남아 새로고침해도 같은 화면이 열립니다.
+};
+window.addEventListener('hashchange', () => selectMode(location.hash.slice(1)));
+
+setUpDynamic({ readInputs, whileLocked });
+setUpLarge({ whileLocked });
 showExampleMap();
+selectMode(location.hash.slice(1));

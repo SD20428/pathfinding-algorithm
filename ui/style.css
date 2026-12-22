@@ -87,7 +87,7 @@ h3 {
   font-size: 13px;
 }
 
-.row input[type=number] {
+.row input[type=number], .row select {
   width: 100%;
   padding: 7px;
   border: 1px solid var(--line);
@@ -352,4 +352,182 @@ main[inert] {
 /* 아이디 선택자보다 우선해야 숨겨집니다. */
 #sweepTooltip.hidden {
   display: none;
+}
+
+/* 상황 선택 */
+#modes {
+  max-width: 1450px;
+  margin: 18px auto 0;
+  padding: 0 18px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+#modes button {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+}
+
+#modes b {
+  display: block;
+  font-size: 16px;
+}
+
+#modes span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+#modes button.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+#modes button.active span {
+  color: white;
+}
+
+/* 지금 상황에서 쓰지 않는 부분을 숨깁니다. */
+.off {
+  display: none !important;
+}
+
+.intro p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.settings {
+  margin-top: 14px;
+}
+
+.settings summary {
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.checks input {
+  margin: 0 5px 0 0;
+}
+
+.checks .dot {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+/* 동적 상황 재생 */
+.player {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+/* 대형 그리드 */
+.large-views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.large-views h3 {
+  margin: 0 0 6px;
+}
+
+.large-views canvas {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  image-rendering: pixelated;
+}
+
+.large-views p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 10px 0 16px;
+}
+
+.line-chart {
+  position: relative;
+  min-width: 0;
+}
+
+.line-chart h3 {
+  margin: 0;
+}
+
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: 230px;
+}
+
+.line-tooltip {
+  position: absolute;
+  top: 30px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 10px rgba(16,24,40,.12);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.line-tooltip.hidden {
+  display: none;
+}
+
+@media(max-width:1300px) {
+  .large-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media(max-width:600px) {
+  .large-views, .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #modes span {
+    display: none;
+  }
 }

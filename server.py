@@ -10,7 +10,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from algorithms import astar, bfs, dijkstra, q_learning, repeat_experiment
+from algorithms import astar, bfs, dijkstra, dynamic, large_grid, q_learning, repeat_experiment
 from algorithms.grid_map import Costs, GridMap
 
 HOST = "127.0.0.1"  # 이 컴퓨터에서만 접속 가능
@@ -68,12 +68,29 @@ def handle_repeat(data):
     )
 
 
+def handle_dynamic(data):
+    c = data["changes"]
+    changes = dynamic.Changes(
+        interval=max(1, min(50, int(c["interval"]))),
+        count=max(1, min(20, int(c["count"]))),
+        cells=max(1, min(50, int(c["cells"]))),
+        relearn=max(0, min(10000, int(c["relearn"]))),
+    )
+    return dynamic.run(read_grid(data), read_settings(data), changes, int(data["seed"]))
+
+
+def handle_large(data):
+    return large_grid.run(data["kind"], int(data["size"]), int(data["seed"]), bool(data["detail"]))
+
+
 ROUTES = {
     "/api/bfs": handle_bfs,
     "/api/dijkstra": handle_dijkstra,
     "/api/astar": handle_astar,
     "/api/q-learning": handle_q_learning,
     "/api/repeat": handle_repeat,
+    "/api/dynamic": handle_dynamic,
+    "/api/large": handle_large,
 }
 
 
@@ -100,6 +117,8 @@ class RequestHandler(SimpleHTTPRequestHandler):
             self.send_json(200, algorithm(data))
         except q_learning.StartBlockedError:
             self.send_json(422, {"error": "출발점 주위가 장애물로 완전히 막혀 있어 학습을 진행할 수 없습니다."})
+        except dynamic.NoPathError:
+            self.send_json(422, {"error": "목적지까지 갈 수 있는 경로가 없어 비교할 수 없습니다."})
         except (KeyError, IndexError, TypeError, ValueError) as error:
             self.send_json(400, {"error": f"입력값이 올바르지 않습니다: {error}"})
 

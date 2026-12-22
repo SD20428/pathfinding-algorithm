@@ -12,9 +12,9 @@ def no_estimate(grid, index):
     return 0.0
 
 
-def find_path(grid):
+def find_path(grid, trace=None):
     """(경로, 확장한 칸 수)를 반환합니다. 길이 없으면 경로는 None입니다."""
-    return astar.find_path(grid, estimate=no_estimate)
+    return astar.find_path(grid, estimate=no_estimate, trace=trace)
 
 
 def run(grid):

@@ -27,10 +27,11 @@ def heuristic(grid, index):
     return distance * cheapest
 
 
-def find_path(grid, estimate=heuristic):
+def find_path(grid, estimate=heuristic, trace=None):
     """(경로, 확장한 칸 수)를 반환합니다. 길이 없으면 경로는 None입니다.
 
     estimate는 남은 비용을 추정하는 함수입니다. 다익스트라는 여기에 항상 0인 함수를 넣습니다.
+    trace에 빈 목록을 넣으면 칸을 확인한 순서를 담아 줍니다. (대형 그리드의 탐색 과정 표시용)
     """
     best_cost = {grid.start: 0.0}  # 지금까지 찾은 g
     came_from = {}                 # 바로 이전 칸
@@ -43,6 +44,8 @@ def find_path(grid, estimate=heuristic):
         if current in closed:
             continue
         closed.add(current)
+        if trace is not None:
+            trace.append(current)
 
         if current == grid.goal:
             return rebuild_path(came_from, current), len(closed)
