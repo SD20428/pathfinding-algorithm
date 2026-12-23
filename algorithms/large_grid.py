@@ -24,19 +24,23 @@ REPEATS = 5  # 같은 지도에서 시간을 재는 횟수 (중앙값을 사용)
 
 
 def random_map(kind, size, seed):
-    """왼쪽에서 출발해 오른쪽에 도착하는 무작위 지도. 길이 없으면 다시 만듭니다."""
+    """왼쪽에서 출발해 오른쪽에 도착하는 무작위 지도. 길이 없으면 다시 만듭니다.
+
+    출발지와 목적지의 상대 위치는 seed로만 정합니다. 따라서 seed가 같으면 두 지점의 거리가
+    지도 크기에 비례하고, 크기별 비교에 위치 차이가 섞이지 않습니다.
+    """
     if kind not in MAP_KINDS or not MIN_SIZE <= size <= MAX_SIZE:
         raise ValueError(f"지도 종류를 확인하고 크기를 {MIN_SIZE}~{MAX_SIZE}로 정하세요.")
     wall_rate, zones = MAP_KINDS[kind]
     rng = random.Random(f"{kind}/{size}/{seed}")
-    margin = size // 10
+    places = random.Random(f"위치/{seed}")
+    start = (size * places.randrange(10) // 10, size // 10)
+    goal = (size * places.randrange(10) // 10, size * 9 // 10)
     while True:
         cells = [
             [WALL if rng.random() < wall_rate else rng.choice(zones) for _ in range(size)]
             for _ in range(size)
         ]
-        start = (rng.randrange(size), margin)
-        goal = (rng.randrange(size), size - 1 - margin)
         for row, col in (start, goal):
             cells[row][col] = NORMAL
         grid = GridMap(cells, start, goal, COSTS)

@@ -120,6 +120,16 @@ class LargeGridTest(unittest.TestCase):
                         self.assertEqual(len(set(result["trace"])), result["expanded"])
                         self.assertEqual((result["path"][0], result["path"][-1]), (data["start"], data["goal"]))
 
+    def test_distance_grows_with_size(self):
+        for seed in range(30):
+            ratios = set()
+            for kind in large_grid.MAP_KINDS:
+                for size in (20, 50, 100):
+                    grid = large_grid.random_map(kind, size, seed)
+                    (r1, c1), (r2, c2) = grid.to_position(grid.start), grid.to_position(grid.goal)
+                    ratios.add((abs(r1 - r2) / size, abs(c1 - c2) / size))
+            self.assertEqual(len(ratios), 1, seed)
+
     def test_size_limit(self):
         with self.assertRaises(ValueError):
             server.handle_large({"kind": "평지", "size": 5000, "seed": 0, "detail": False})
