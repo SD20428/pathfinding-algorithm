@@ -38,7 +38,7 @@ BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 서
 
 ## 저장된 실험 결과
 
-후속 탐구의 CSV는 `experiments/run.mjs`가 알고리즘을 실제로 실행해 만듭니다. 이전 탐구의 CSV(`exp1`, `exp2`)는 방향 전환 비용이 없는 기준으로 얻은 값이므로 후속 탐구의 결과와 직접 비교하지 마세요.
+`experiments/results`의 CSV는 `experiments/run.mjs`가 알고리즘을 실제로 실행해 만듭니다. 비용은 위의 초깃값이며, 방향 전환 비용이 없던 예전 값과는 기준이 다릅니다.
 
 ```
 node experiments/run.mjs exp4
@@ -46,6 +46,8 @@ node experiments/run.mjs exp4
 
 | 이름 | 내용 |
 |---|---|
+| `exp1` | 지도 종류와 크기별 다익스트라와 A* 비교 |
+| `exp2` | 복합 도심 지도에서 Q-learning 학습 조건 비교 |
 | `exp3` | 방향 전환 비용(0, 0.5, 1, 2)에 따른 최소비용 경로의 변화 |
 | `exp4` | 동적 상황의 네 방법 비교: 비교용 지도 5개 × 가중치 4조건(없음, 전환만, 되돌아가기만, 둘 다) × 변화 번호 1~200 |
 | `city` | 100×100 복합 도심 5만 시드 (`ui/data`의 예시 결과와 같은 값) |
@@ -75,7 +77,7 @@ node experiments/run.mjs exp4
 - `ui/index.html`, `ui/style.css`: 화면 구성과 모양
 - `ui/app.js`(상황 선택·버튼·편집), `dynamic.js`(동적 상황), `large.js`(대형 그리드), `sweep.js`(조건 변화 그래프), `city.js`(복합 도심 통계), `explore.js`(축을 골라 분석)
 - `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간·산점도 그래프), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행)
-- `experiments/run.mjs`: 후속 탐구(`exp3`, `exp4`)의 CSV를 만드는 실험
+- `experiments/run.mjs`: `experiments/results`의 CSV를 만드는 실험
 - `tests/expected.json`, `tests/expected-python.json`: 이전 HTML·Python 버전의 계산 결과. (복합 도심 통계는 새 5만 시드를 Python 버전의 통계 코드에 넣어 다시 구한 값) 새 코드와 대조하는 정답입니다.
 - `server.py`, `start.bat`: 내 컴퓨터에서 `ui` 폴더를 여는 서버
 

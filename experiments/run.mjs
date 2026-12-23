@@ -1,7 +1,9 @@
-// 후속 탐구(방향 전환과 되돌아가기 비용)의 CSV를 experiments/results에 만듭니다.
+// 방향 전환과 되돌아가기 비용을 넣은 실험의 CSV를 experiments/results에 만듭니다.
 //
-// 실행: node experiments/run.mjs exp3        (exp3, exp4, city 중 하나)
+// 실행: node experiments/run.mjs exp3        (exp1, exp2, exp3, exp4, city 중 하나)
 //
+// - exp1: 지도 종류와 크기별로 다익스트라와 두 가지 A* 비교 (무작위 지도 30개씩)
+// - exp2: 복합 도심 지도에서 Q-learning 학습 조건 비교 (시드 30개씩)
 // - exp3: 방향 전환 비용에 따라 최소비용 경로가 달라지는 정도 (되돌아가기 비용은 전환 비용의 2배)
 // - exp4: 동적 상황에서 네 방법 비교. 두 비용을 넣고 뺀 4가지 조건마다 변화 번호 1~200
 // - city: 100×100 복합 도심 5만 시드 (프로세스 6개로 약 30분). 멈춰도 이어서 실행하며, 다 끝나면 ui/data의 예시 결과도 바꿉니다.
@@ -17,8 +19,9 @@ import * as dijkstra from '../ui/algorithms/dijkstra.js';
 import { MEASURES, summarize } from '../ui/algorithms/dynamic-stats.js';
 import * as dynamic from '../ui/algorithms/dynamic.js';
 import { DEFAULT_COSTS, GridMap } from '../ui/algorithms/grid-map.js';
-import { MAP_KINDS, randomMap } from '../ui/algorithms/large-grid.js';
-import { percentile, roundTo, sortNumbers } from '../ui/algorithms/stats.js';
+import { MAP_KINDS, measure, randomMap } from '../ui/algorithms/large-grid.js';
+import { extractPath, learn } from '../ui/algorithms/q-learning.js';
+import { percentile, ratioInterval, roundTo, sortNumbers } from '../ui/algorithms/stats.js';
 import { COMPARISON_MAPS } from '../ui/maps.js';
 
 const FOLDER = new URL('./results/', import.meta.url);
@@ -55,6 +58,108 @@ export function comparisonMap(name, costs = DEFAULT_COSTS) {
   };
   const kinds = { '.': 0, S: 0, G: 0, '#': 1, C: 2, L: 3, P: 4 };
   return new GridMap(rows.map(text => [...text].map(mark => kinds[mark])), find('S'), find('G'), costs);
+}
+
+// ---------- 실험 1 ----------
+
+const SEARCHES = { d: '다익스트라', a: 'A*(기존)', f: 'A*(정밀)' };
+
+export function exp1Row(kind, size, seed, costs = DEFAULT_COSTS) {
+  const grid = randomMap(kind, size, seed, costs);
+  const outcome = measure(grid, 5, Object.keys(SEARCHES));
+  const { cost, turns } = grid.summarizePath(outcome.d.path);
+  return {
+    지도: kind, 크기: size, 시드: seed,
+    ...Object.fromEntries(Object.entries(SEARCHES).flatMap(([key, name]) =>
+      [[`${name} 확장`, outcome[key].expanded], [`${name} ms`, roundTo(outcome[key].time, 4)]])),
+    최소비용: roundTo(cost, 4), '방향 전환': turns,
+  };
+}
+
+function exp1() {
+  for (let seed = 0; seed < 10; seed++) exp1Row('평지', 50, seed); // 준비 운동: 처음 몇 번은 느려서 버립니다.
+  const raw = Object.keys(MAP_KINDS).flatMap(kind =>
+    [20, 50, 100, 200].flatMap(size => SEEDS.map(seed => exp1Row(kind, size, seed))));
+  save('exp1_raw.csv', raw);
+  const names = Object.values(SEARCHES);
+  save('exp1_summary.csv', groupBy(raw, '지도', '크기').map(rows => {
+    const average = (name, digits) => roundTo(mean(rows.map(row => row[name])), digits);
+    return {
+      지도: rows[0].지도, 크기: rows[0].크기,
+      ...Object.fromEntries(names.flatMap(name => [[`${name} 확장`, average(`${name} 확장`, 0)], [`${name} ms`, average(`${name} ms`, 3)]])),
+      ...Object.fromEntries(names.slice(1).flatMap(name => {
+        const ratio = ratioInterval(rows.map(row => row['다익스트라 ms'] / row[`${name} ms`])); // 짝지은 배율의 기하평균
+        return [[`${name} 속도 배율`, roundTo(ratio.mean, 2)], [`${name} 배율 95% 하한`, roundTo(ratio.low, 2)], [`${name} 배율 95% 상한`, roundTo(ratio.high, 2)],
+          [`${name} 더 빠른 지도`, `${rows.filter(row => row[`${name} ms`] < row['다익스트라 ms']).length}/${rows.length}`]];
+      })),
+    };
+  }));
+}
+
+// ---------- 실험 2 ----------
+
+// 그 할인율에서 완벽하게 학습했을 때의 경로 비용. 가치 반복법으로 Q값을 정확히 구합니다.
+export function theoryCost(grid, gamma) {
+  const q = Array.from({ length: grid.stateCount }, () => Array(grid.actions.length).fill(0));
+  for (let change = Infinity; change > 1e-11;) {
+    change = 0;
+    for (let state = 0; state < q.length; state++) {
+      const cell = grid.cellOf(state);
+      if (cell === grid.goal) continue;
+      const heading = grid.headings === 1 ? grid.noHeading : state % grid.headings;
+      for (const { action, target, cost } of grid.moves[cell]) {
+        const reward = -cost - grid.turnCosts[heading][action];
+        const next = q[grid.toState(target, action)];
+        const value = target === grid.goal ? reward + SETTINGS.goalReward
+          : reward + gamma * Math.max(...grid.moves[target].map(move => next[move.action]));
+        change = Math.max(change, Math.abs(value - q[state][action]));
+        q[state][action] = value;
+      }
+    }
+  }
+  return roundTo(grid.summarizePath(extractPath(grid, q, 1000)).cost, 6);
+}
+
+export const EXP2_CONDITIONS = [
+  ...[1000, 5000, 20000].map(episodes => ['1 학습 횟수', episodes, 0.92, 0.995, 0.4]),
+  ...[0.92, 0.95, 0.99, 1].map(gamma => ['2 할인율', 5000, gamma, 0.995, 0.4]),
+  ...[0.995, 0.999, 0.9995, 1].map(decay => ['3 탐험 감소', 10000, 1, decay, 0.4]),
+  ...[0.1, 0.4, 0.8].map(alpha => ['4 학습률', 10000, 1, 1, alpha]),
+  ['5 탐험만 유지', 10000, 0.92, 1, 0.4],
+];
+
+export function exp2Row([stage, episodes, gamma, decay, alpha], seed, grid) {
+  const { metrics, path } = learn(grid, { ...SETTINGS, episodes, gamma, decay, alpha }, seed);
+  return {
+    단계: stage, '학습 횟수': episodes, 할인율: gamma, '탐험률 감소': decay, 학습률: alpha, 시드: seed,
+    비용: path ? roundTo(metrics.cost, 6) : '', '방향 전환': path ? metrics.turns : '', '학습 ms': path ? roundTo(metrics.time, 2) : '',
+  };
+}
+
+function exp2() {
+  const gammas = [0.92, 0.95, 0.99, 1];
+  const bestCost = grid => roundTo(grid.summarizePath(dijkstra.findPath(grid).path).cost, 6);
+  save('exp2_theory.csv', COMPARISON_MAPS.map(({ name }) => {
+    const grid = comparisonMap(name);
+    return { 지도: name, 최소비용: bestCost(grid), ...Object.fromEntries(gammas.map(gamma => [`할인율 ${gamma}`, theoryCost(grid, gamma)])) };
+  }));
+  const grid = comparisonMap('복합 도심');
+  const optimal = bestCost(grid);
+  const raw = EXP2_CONDITIONS.flatMap(condition => SEEDS.map(i => exp2Row(condition, 2026 + i * 7919, grid)));
+  save('exp2_raw.csv', raw);
+  save('exp2_summary.csv', groupBy(raw, '단계', '학습 횟수', '할인율', '탐험률 감소', '학습률').map(rows => {
+    const { 단계, '학습 횟수': episodes, 할인율, '탐험률 감소': decay, 학습률 } = rows[0];
+    const reached = rows.filter(row => row.비용 !== '');
+    const costs = reached.map(row => row.비용);
+    const average = costs.length ? mean(costs) : null;
+    const show = (value, digits) => (average === null ? '' : roundTo(value, digits));
+    return {
+      단계, '학습 횟수': episodes, 할인율, '탐험률 감소': decay, 학습률, '이론상 비용': theoryCost(grid, 할인율),
+      '최소비용 도달': `${costs.filter(cost => isSame(cost, optimal)).length}/${rows.length}`, '경로 없음': rows.length - costs.length,
+      '평균 비용': show(average, 2), '평균 초과율(%)': show((average / optimal - 1) * 100, 1),
+      '평균 학습 시간(초)': show(mean(reached.map(row => row['학습 ms'])) / 1000, 3),
+    };
+  }));
 }
 
 // ---------- 실험 3 ----------
@@ -206,7 +311,7 @@ async function city() {
   console.log(`city_100.csv: ${lines.length}줄`);
 }
 
-const EXPERIMENTS = { exp3, exp4, city };
+const EXPERIMENTS = { exp1, exp2, exp3, exp4, city };
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const run = EXPERIMENTS[process.argv[2]];
   if (process.argv[2] === 'cityPart') cityPart(Number(process.argv[3]));
