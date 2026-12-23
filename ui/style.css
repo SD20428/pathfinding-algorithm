@@ -360,7 +360,7 @@ main[inert] {
   margin: 18px auto 0;
   padding: 0 18px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
@@ -577,15 +577,4 @@ button:disabled {
   .city-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* 통계 자료 */
-#savedResults {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-#savedResults details {
-  margin-top: 10px;
 }

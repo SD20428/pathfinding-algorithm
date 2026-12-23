@@ -96,50 +96,31 @@ export function drawHistogram(box, { title, description, xName, histogram, marke
   });
 }
 
-// points: [{ label, count, mean, low, high }]. 여러 방법을 비교할 때는 series: [{ name, color, points }]를 넣습니다.
-// reference: 차이가 없음을 뜻하는 값 (없으면 null), domain: 세로축 범위 (없으면 값에 맞춤)
-export function drawIntervals(box, options) {
-  const { title, description, xName, reference, referenceLabel = '점선: 두 방법이 같음', format, domain } = options;
-  const series = options.series ?? [{ name: '', color: COLOR, points: options.points }];
+// points: [{ label, count, mean, low, high }], reference: 차이가 없음을 뜻하는 값
+export function drawIntervals(box, { title, description, xName, points, reference, format }) {
   const { width, add, addTarget } = makeFrame(box, title, description);
-  const [from, to] = domain ?? intervalDomain([{ series, reference }]);
+  const lowest = Math.min(reference, ...points.map(p => p.low));
+  const highest = Math.max(reference, ...points.map(p => p.high));
+  const padding = (highest - lowest) * 0.08 || 0.1;
+  const from = lowest - padding;
+  const to = highest + padding;
   const y = value => plotBottom - (value - from) / (to - from) * (plotBottom - MARGIN.top);
-  const labels = series[0].points.map(point => point.label);
-  const slot = (width - MARGIN.left - MARGIN.right) / labels.length;
+  const slot = (width - MARGIN.left - MARGIN.right) / points.length;
   const x = i => MARGIN.left + slot * (i + 0.5);
 
   for (const tick of niceTicks(from, to)) {
     add('line', { x1: MARGIN.left, x2: width - MARGIN.right, y1: y(tick), y2: y(tick), stroke: '#e4e7ec' });
     add('text', { ...TEXT, x: MARGIN.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, format(tick));
   }
-  if (reference !== null) {
-    add('line', { x1: MARGIN.left, x2: width - MARGIN.right, y1: y(reference), y2: y(reference), stroke: REFERENCE, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
-    add('text', { ...TEXT, x: MARGIN.left, y: MARGIN.top - 12 }, referenceLabel);
-  }
+  add('line', { x1: MARGIN.left, x2: width - MARGIN.right, y1: y(reference), y2: y(reference), stroke: REFERENCE, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+  add('text', { ...TEXT, x: MARGIN.left, y: MARGIN.top - 12 }, '점선: 두 방법이 같음');
   add('text', { ...TEXT, x: (MARGIN.left + width - MARGIN.right) / 2, y: HEIGHT - 6, 'text-anchor': 'middle' }, xName);
-  labels.forEach((label, i) => {
-    add('text', { ...TEXT, 'font-size': slot < 48 ? 10 : 12, x: x(i), y: HEIGHT - 26, 'text-anchor': 'middle' }, label);
-    const lines = [`${xName} ${label}`];
-    series.forEach(({ name, color, points }, k) => {
-      const point = points[i];
-      const center = x(i) + (k - (series.length - 1) / 2) * 16; // 방법끼리 겹치지 않게 옆으로 놓습니다.
-      add('line', { x1: center, x2: center, y1: y(point.low), y2: y(point.high), stroke: color, 'stroke-width': 2 });
-      for (const end of [point.low, point.high]) add('line', { x1: center - 5, x2: center + 5, y1: y(end), y2: y(end), stroke: color, 'stroke-width': 2 });
-      add('circle', { cx: center, cy: y(point.mean), r: 4.5, fill: color, stroke: 'white', 'stroke-width': 2 });
-      lines.push(`${name ? name + ' ' : '평균 '}${format(point.mean)}`, `95% 구간 ${format(point.low)} ~ ${format(point.high)}`);
-    });
-    addTarget(MARGIN.left + slot * i, slot, [...lines, `시드 ${series[0].points[i].count.toLocaleString()}개`].join('\n'));
+  points.forEach((point, i) => {
+    add('text', { ...TEXT, 'font-size': slot < 48 ? 10 : 12, x: x(i), y: HEIGHT - 26, 'text-anchor': 'middle' }, point.label);
+    add('line', { x1: x(i), x2: x(i), y1: y(point.low), y2: y(point.high), stroke: COLOR, 'stroke-width': 2 });
+    for (const end of [point.low, point.high]) add('line', { x1: x(i) - 5, x2: x(i) + 5, y1: y(end), y2: y(end), stroke: COLOR, 'stroke-width': 2 });
+    add('circle', { cx: x(i), cy: y(point.mean), r: 4.5, fill: COLOR, stroke: 'white', 'stroke-width': 2 });
+    addTarget(MARGIN.left + slot * i, slot,
+      `${xName} ${point.label}\n평균 ${format(point.mean)}\n95% 구간 ${format(point.low)} ~ ${format(point.high)}\n시드 ${point.count.toLocaleString()}개`);
   });
-}
-
-// 여러 그래프를 서로 비교할 수 있게 모든 값이 들어가는 세로축 범위를 구합니다.
-export function intervalDomain(charts, fromZero = false) {
-  const values = charts.flatMap(({ series, reference }) => [
-    ...series.flatMap(({ points }) => points.flatMap(p => [p.low, p.high])),
-    ...(reference === null ? [] : [reference]),
-  ]);
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  const padding = (high - low) * 0.08 || 0.1;
-  return [fromZero ? 0 : low - padding, high + padding];
 }

@@ -1,4 +1,4 @@
-"""여러 실험이 함께 쓰는 통계 계산. 파이썬 기본 기능만 사용합니다."""
+"""통계 계산: 신뢰구간, 검정, 분포. 파이썬 기본 기능만 사용합니다."""
 
 import math
 
@@ -52,17 +52,6 @@ def sign_test(wins, losses):
     if n <= 1000:  # 정확한 이항확률
         return min(1.0, 2 * sum(math.comb(n, k) for k in range(min(wins, losses) + 1)) / 2 ** n)
     return math.erfc(max(0, abs(wins - losses) - 1) / math.sqrt(2 * n))
-
-
-def holm(p_values):
-    """여러 번 검정할 때 우연히 유의해지는 일을 막도록 p값을 보정합니다 (Holm 방법)."""
-    order = sorted(range(len(p_values)), key=lambda i: p_values[i])
-    adjusted = [0.0] * len(p_values)
-    highest = 0.0
-    for rank, i in enumerate(order):
-        highest = max(highest, min(1.0, p_values[i] * (len(p_values) - rank)))
-        adjusted[i] = highest
-    return adjusted
 
 
 def histogram(values, bins=40):

@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 from algorithms import bfs, city_experiment as city, large_grid  # noqa: E402
 from algorithms.city_map import KIND, random_city  # noqa: E402
 from algorithms.grid_map import CROWD, PREFERRED, SLOPE, WALL  # noqa: E402
+from algorithms.stats import t_value  # noqa: E402
 
 
 class CityMapTest(unittest.TestCase):
@@ -82,6 +83,8 @@ class CityExperimentTest(unittest.TestCase):
 
 class StatisticsTest(unittest.TestCase):
     def test_known_values(self):
+        for df, expected in ((5, 2.5706), (9, 2.2622), (29, 2.0452)):  # t분포표
+            self.assertAlmostEqual(t_value(df), expected, delta=0.003)
         self.assertAlmostEqual(city.ratio_interval([2, 0.5])["mean"], 1)
         wilson = city.share_interval(9, 30)
         self.assertAlmostEqual(wilson["low"], 0.1666, places=3)

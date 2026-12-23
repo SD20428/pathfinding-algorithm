@@ -24,4 +24,3 @@ export const requestRepeat = data => callPython('/api/repeat', data);         //
 export const requestDynamic = data => callPython('/api/dynamic', data);       // algorithms/dynamic.py
 export const requestLarge = data => callPython('/api/large', data);           // algorithms/large_grid.py
 export const requestCity = (action, data) => callPython('/api/city/' + action, data); // algorithms/city_experiment.py
-export const requestSavedResults = () => callPython('/api/saved-results', {}); // algorithms/saved_results.py

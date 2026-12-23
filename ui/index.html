@@ -17,7 +17,6 @@
   <button data-mode-button="static"><b>정적 상황</b><span>변하지 않는 지도에서 네 방법 비교</span></button>
   <button data-mode-button="dynamic"><b>동적 상황</b><span>이동 중에 칸의 비용이 바뀔 때</span></button>
   <button data-mode-button="large"><b>대형 그리드</b><span>지도가 커질 때 탐색 범위와 시간</span></button>
-  <button data-mode-button="stats"><b>통계 자료</b><span>저장된 실험 1~3의 통계 분석</span></button>
 </nav>
 
 <main>
@@ -34,15 +33,6 @@
     <p>최대 200×200칸의 <b>큰 지도</b>에서 탐색 범위와 시간을 비교합니다. 색이 칠해진 칸이 목적지를 찾을 때까지 확인한 칸입니다.
       Q-learning은 모든 칸을 여러 번 방문하며 학습해야 해서 큰 지도에서는 너무 오래 걸리므로 제외했습니다.</p>
   </section>
-
-  <section class="panel wide intro" data-mode="stats">
-    <p><b>저장된 실험 결과(CSV)</b>를 통계로 정리했습니다. 세로선은 95% 신뢰구간이고, 짧을수록 평균이 정확합니다.
-      같은 시드끼리 짝지어 검정했으며, 여러 번 검정해서 우연히 차이가 나온 것처럼 보이지 않도록 p값을 보정했습니다(Holm).
-      ‘판단 보류’는 두 방법이 같다는 뜻이 아니라, 이 데이터로는 차이를 확인하지 못했다는 뜻입니다.
-      복합 도심 1만 시드 결과는 ‘대형 그리드’ 화면에 있습니다.</p>
-    <div id="savedStatus" class="status hidden" style="margin-top:10px"></div>
-  </section>
-  <div id="savedResults" class="wide" data-mode="stats"></div>
 
   <!-- 왼쪽: 지도 편집과 비용 설정 -->
   <section class="panel" data-mode="static dynamic">

@@ -12,7 +12,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from algorithms import astar, bfs, city_experiment, dijkstra, dynamic, large_grid, q_learning, repeat_experiment, saved_results
+from algorithms import astar, bfs, city_experiment, dijkstra, dynamic, large_grid, q_learning, repeat_experiment
 from algorithms.grid_map import Costs, GridMap
 
 HOST = "127.0.0.1"  # 이 컴퓨터에서만 접속 가능
@@ -135,10 +135,6 @@ def handle_city_summary(data):
     return city_experiment.analyze(int(data["size"]))
 
 
-def handle_saved_results(data):
-    return saved_results.analyze()
-
-
 ROUTES = {
     "/api/bfs": handle_bfs,
     "/api/dijkstra": handle_dijkstra,
@@ -151,7 +147,6 @@ ROUTES = {
     "/api/city/stop": handle_city_stop,
     "/api/city/status": handle_city_status,
     "/api/city/summary": handle_city_summary,
-    "/api/saved-results": handle_saved_results,
 }
 
 
@@ -180,8 +175,6 @@ class RequestHandler(SimpleHTTPRequestHandler):
             self.send_json(422, {"error": "출발점 주위가 장애물로 완전히 막혀 있어 학습을 진행할 수 없습니다."})
         except dynamic.NoPathError:
             self.send_json(422, {"error": "목적지까지 갈 수 있는 경로가 없어 비교할 수 없습니다."})
-        except FileNotFoundError as error:
-            self.send_json(404, {"error": f"결과 파일이 없습니다: {Path(error.filename).name}"})
         except (KeyError, IndexError, TypeError, ValueError) as error:
             self.send_json(400, {"error": f"입력값이 올바르지 않습니다: {error}"})
 

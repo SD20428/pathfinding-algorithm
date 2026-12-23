@@ -11,7 +11,6 @@ import {
   TYPES, state, samePosition, isInside,
   clearPaths, loadDrawnMap, loadEmptyMap, loadExampleMap, loadExperimentMap,
 } from './state.js';
-import { drawSaved, openSaved } from './saved.js';
 import { clearSweep, drawSweep, runSweep, saveSweep } from './sweep.js';
 
 const $ = id => document.getElementById(id);
@@ -315,7 +314,7 @@ bindSlider('decay', 'vDecay', decimals(3));
 
 // ---------- 상황 선택 ----------
 
-const MODES = ['static', 'dynamic', 'large', 'stats'];
+const MODES = ['static', 'dynamic', 'large'];
 let mode = 'static';
 
 function redraw() {
@@ -325,7 +324,6 @@ function redraw() {
     drawLarge();
     drawCity();
   }
-  if (mode === 'stats') drawSaved();
 }
 
 function selectMode(next) {
@@ -343,7 +341,6 @@ function selectMode(next) {
   redraw();
   if (mode === 'static') drawSweep();
   if (mode === 'large') openCity();
-  if (mode === 'stats') openSaved();
 }
 
 $('modes').onclick = event => {
