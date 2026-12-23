@@ -1,4 +1,4 @@
-// 통계 그래프 두 가지: 분포(막대)와 신뢰구간(점과 세로선). 값에 마우스를 올리면 자세히 보입니다.
+// 통계 그래프 세 가지: 분포(막대), 신뢰구간(점과 세로선), 두 값의 관계(산점도). 값에 마우스를 올리면 자세히 보입니다.
 
 const HEIGHT = 250;
 const MARGIN = { top: 26, right: 18, bottom: 44, left: 56 };
@@ -15,14 +15,14 @@ function niceTicks(low, high) {
   return ticks;
 }
 
-function makeFrame(box, title, description) {
+function makeFrame(box, title, description, height = HEIGHT) {
   box.className = 'line-chart stat-chart';
   const heading = document.createElement('h3');
   heading.textContent = title;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', `${title}. ${description}`);
-  svg.style.height = HEIGHT + 'px';
+  svg.style.height = height + 'px';
   const note = document.createElement('p');
   note.className = 'small';
   note.textContent = description;
@@ -31,7 +31,7 @@ function makeFrame(box, title, description) {
   box.replaceChildren(heading, svg, note, tooltip);
 
   const width = svg.clientWidth;
-  svg.setAttribute('viewBox', `0 0 ${width} ${HEIGHT}`);
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   const add = (name, attributes, text) => {
     const shape = document.createElementNS('http://www.w3.org/2000/svg', name);
     for (const [key, value] of Object.entries(attributes)) shape.setAttribute(key, value);
@@ -54,7 +54,7 @@ function makeFrame(box, title, description) {
       tooltip.classList.add('hidden');
     };
   };
-  return { width, add, addTarget };
+  return { width, svg, tooltip, add, addTarget };
 }
 
 const plotBottom = HEIGHT - MARGIN.bottom;
@@ -123,4 +123,91 @@ export function drawIntervals(box, { title, description, xName, points, referenc
     addTarget(MARGIN.left + slot * i, slot,
       `${xName} ${point.label}\n평균 ${format(point.mean)}\n95% 구간 ${format(point.low)} ~ ${format(point.high)}\n시드 ${point.count.toLocaleString()}개`);
   });
+}
+
+const SCATTER_HEIGHT = 420;
+const POINT_COLOR = '#8fa6f5';
+const MEAN_COLOR = '#101828';
+const LAYERS = 12; // 점을 여러 겹으로 나눠 반투명하게 그려, 시드가 몰린 곳이 진하게 보이게 합니다.
+
+// points: [[시드, x, y]], groups: x가 비슷한 시드 묶음의 평균 [{ x, from, to, count, mean, low, high }]
+export function drawScatter(box, { title, description, xName, yName, points, groups, xRange, yRange, formatX, formatY, onPick }) {
+  const { width, svg, tooltip, add } = makeFrame(box, title, description, SCATTER_HEIGHT);
+  const bottom = SCATTER_HEIGHT - MARGIN.bottom;
+  const left = MARGIN.left + 14;
+  const right = width - MARGIN.right;
+  const pad = (low, high) => {
+    const space = (high - low) * 0.03 || Math.abs(low) * 0.05 || 1;
+    return [low - space, high + space];
+  };
+  const [x0, x1] = pad(...xRange);
+  const [y0, y1] = pad(Math.min(yRange[0], ...groups.map(g => g.low)), Math.max(yRange[1], ...groups.map(g => g.high)));
+  const x = value => left + (value - x0) / (x1 - x0) * (right - left);
+  const y = value => bottom - (value - y0) / (y1 - y0) * (bottom - MARGIN.top);
+
+  for (const tick of niceTicks(y0, y1)) {
+    add('line', { x1: left, x2: right, y1: y(tick), y2: y(tick), stroke: '#e4e7ec' });
+    add('text', { ...TEXT, x: left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, formatY(tick));
+  }
+  for (const tick of niceTicks(x0, x1)) add('text', { ...TEXT, x: x(tick), y: bottom + 18, 'text-anchor': 'middle' }, formatX(tick));
+  add('text', { ...TEXT, x: (left + right) / 2, y: SCATTER_HEIGHT - 6, 'text-anchor': 'middle' }, xName);
+  add('text', { ...TEXT, x: 0, y: 12 }, yName);
+
+  const visible = points.filter(([, a, b]) => a >= x0 && a <= x1 && b >= y0 && b <= y1)
+    .map(([seed, a, b]) => ({ seed, a, b, left: x(a), top: y(b) }));
+  const opacity = visible.length > 3000 ? 0.3 : visible.length > 500 ? 0.5 : 0.8;
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const d = visible.filter((_, i) => i % LAYERS === layer).map(p => `M${p.left.toFixed(1)},${p.top.toFixed(1)}h0`).join('');
+    if (d) add('path', { d, stroke: POINT_COLOR, 'stroke-width': visible.length > 3000 ? 4 : 6, 'stroke-linecap': 'round', 'stroke-opacity': opacity });
+  }
+
+  const means = groups.map(group => ({ ...group, left: x(group.x), top: y(group.mean) }));
+  add('path', { d: means.map((g, i) => `${i ? 'L' : 'M'}${g.left},${g.top}`).join(''), fill: 'none', stroke: MEAN_COLOR, 'stroke-width': 2 });
+  for (const g of means) {
+    add('line', { x1: g.left, x2: g.left, y1: y(g.low), y2: y(g.high), stroke: MEAN_COLOR, 'stroke-width': 2 });
+    for (const end of [g.low, g.high]) add('line', { x1: g.left - 5, x2: g.left + 5, y1: y(end), y2: y(end), stroke: MEAN_COLOR, 'stroke-width': 2 });
+    add('circle', { cx: g.left, cy: g.top, r: 5, fill: MEAN_COLOR, stroke: 'white', 'stroke-width': 2 });
+  }
+
+  // 가까운 평균점을 먼저 찾고, 없으면 가장 가까운 시드를 찾습니다.
+  const picked = add('circle', { class: 'picked', r: 6, fill: 'none', stroke: COLOR, 'stroke-width': 2, visibility: 'hidden' });
+  const nearest = (list, event, limit) => {
+    const area = svg.getBoundingClientRect();
+    let best = null;
+    for (const item of list) {
+      const distance = Math.hypot(item.left - (event.clientX - area.left), item.top - (event.clientY - area.top));
+      if (distance < limit) [best, limit] = [item, distance];
+    }
+    return best;
+  };
+  const find = event => {
+    const group = nearest(means, event, 12);
+    return { group, point: group ? null : nearest(visible, event, 10) };
+  };
+  const hide = () => {
+    tooltip.classList.add('hidden');
+    picked.setAttribute('visibility', 'hidden');
+    svg.style.cursor = '';
+  };
+  svg.onpointermove = event => {
+    const { group, point } = find(event);
+    const target = group ?? point;
+    if (!target) return hide();
+    tooltip.textContent = group
+      ? `${xName} ${formatX(group.from)} ~ ${formatX(group.to)}\n평균 ${formatY(group.mean)}\n95% 구간 ${formatY(group.low)} ~ ${formatY(group.high)}\n시드 ${group.count.toLocaleString()}개`
+      : `시드 ${point.seed}\n${xName}: ${formatX(point.a)}\n${yName}: ${formatY(point.b)}`;
+    tooltip.classList.remove('hidden');
+    const after = target.left + 14;
+    tooltip.style.left = (after + tooltip.offsetWidth < width ? after : Math.max(0, target.left - 14 - tooltip.offsetWidth)) + 'px';
+    tooltip.style.top = svg.getBoundingClientRect().top - box.getBoundingClientRect().top + Math.min(target.top, bottom - tooltip.offsetHeight) + 'px';
+    picked.setAttribute('cx', target.left);
+    picked.setAttribute('cy', target.top);
+    picked.setAttribute('visibility', point ? 'visible' : 'hidden');
+    svg.style.cursor = point ? 'pointer' : '';
+  };
+  svg.onpointerleave = hide;
+  svg.onclick = event => {
+    const { point } = find(event);
+    if (point) onPick(point.seed);
+  };
 }

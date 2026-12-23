@@ -12,7 +12,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from algorithms import astar, bfs, city_experiment, dijkstra, dynamic, large_grid, q_learning, repeat_experiment
+from algorithms import astar, bfs, city_experiment, city_explore, dijkstra, dynamic, large_grid, q_learning, repeat_experiment
 from algorithms.grid_map import Costs, GridMap
 
 HOST = "127.0.0.1"  # 이 컴퓨터에서만 접속 가능
@@ -135,6 +135,10 @@ def handle_city_summary(data):
     return city_experiment.analyze(int(data["size"]))
 
 
+def handle_city_explore(data):
+    return city_explore.explore(int(data["size"]), data["x"], data["y"])
+
+
 ROUTES = {
     "/api/bfs": handle_bfs,
     "/api/dijkstra": handle_dijkstra,
@@ -147,6 +151,7 @@ ROUTES = {
     "/api/city/stop": handle_city_stop,
     "/api/city/status": handle_city_status,
     "/api/city/summary": handle_city_summary,
+    "/api/city/explore": handle_city_explore,
 }
 
 

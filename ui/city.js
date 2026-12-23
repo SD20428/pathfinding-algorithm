@@ -2,6 +2,7 @@
 // 실험과 통계 계산은 algorithms/city_experiment.py가 합니다.
 
 import { requestCity } from './api.js';
+import { drawExplore, loadExplore, setUpExplore } from './explore.js';
 import { showCity } from './large.js';
 import { drawHistogram, drawIntervals } from './stat-chart.js';
 import { fillTable, readInteger, round } from './tools.js';
@@ -106,6 +107,8 @@ function makeCharts() {
 
 export function drawCity() {
   if (!summary?.methods || $('cityResult').classList.contains('hidden')) return;
+  drawExplore();
+  if (!$('cityFixed').open) return; // 접혀 있으면 너비를 알 수 없습니다. 펼칠 때 그립니다.
   const charts = makeCharts();
   const boxes = charts.map(() => document.createElement('div'));
   $('cityCharts').replaceChildren(...boxes); // 화면에 넣은 뒤라야 너비를 알 수 있습니다.
@@ -146,6 +149,7 @@ async function loadSummary() {
   if (size !== chosenSize()) return; // 불러오는 사이에 크기를 바꾼 경우
   summary = result;
   showSummary();
+  if (summary.methods) await loadExplore(size);
 }
 
 // ---------- 실험 진행 ----------
@@ -198,6 +202,8 @@ export async function openCity() {
 }
 
 export function setUpCity() {
+  setUpExplore(chosenSize);
+  $('cityFixed').ontoggle = drawCity;
   $('citySize').onchange = openCity;
   $('startCity').onclick = async () => {
     try {

@@ -52,8 +52,11 @@ def load(size):
     path = csv_path(size)
     rows = {}
     if path.exists():
-        with open(path, encoding="utf-8-sig", newline="") as file:
-            text = file.read()
+        content = path.read_bytes()
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:  # 한국어 엑셀에서 CSV로 저장하면 인코딩이 CP949로 바뀝니다.
+            text = content.decode("cp949")
         complete = text[:text.rfind("\n") + 1]
         for line in csv.DictReader(complete.splitlines()):
             try:

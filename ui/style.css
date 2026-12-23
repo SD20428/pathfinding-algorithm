@@ -573,6 +573,27 @@ button:disabled {
   line-height: 1.7;
 }
 
+.axis-controls {
+  margin: 8px 0 12px;
+}
+
+.axis-controls select {
+  max-width: 280px;
+}
+
+#cityExploreChart circle.picked {
+  pointer-events: none;
+}
+
+#cityFixed {
+  margin: 14px 0;
+}
+
+#cityFixed summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+
 @media(max-width:900px) {
   .city-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));

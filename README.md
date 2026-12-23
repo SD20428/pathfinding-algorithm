@@ -29,6 +29,7 @@ py -m algorithms.city_experiment 10000 100
 
 - 모든 시드의 결과를 `experiments/results/city_크기.csv`에 한 줄씩 저장합니다. 중지해도 이어서 실행합니다.
 - 시드가 같으면 같은 지도이므로, 화면에서 시드 번호를 넣어 그 지도의 탐색 과정을 다시 볼 수 있습니다.
+- x축과 y축을 직접 골라 두 값의 관계(산점도, 구간별 평균과 95% 신뢰구간, 상관계수)를 볼 수 있습니다. y축에 ‘시드 수’를 고르면 x축 값의 분포가 나옵니다. 점을 클릭하면 그 시드의 번호가 지도 보기 칸에 들어갑니다.
 - 지도마다 세 방법을 모두 실행해 짝지어 비교합니다. 배율은 기하평균과 95% 신뢰구간, 이긴 비율은 윌슨 신뢰구간과 부호검정으로 나타냅니다.
 - 시드가 많으면 작은 차이도 p값이 아주 작아지므로, p값보다 배율의 크기와 신뢰구간을 먼저 보세요.
 
@@ -48,12 +49,13 @@ py -m algorithms.city_experiment 10000 100
 - `algorithms/grid_map.py`: 지도, 이동 가능 칸, 비용 계산 (공통)
 - `algorithms/search_runner.py`: BFS, 다익스트라, A*의 실행 시간과 결과 정리 (공통)
 - `algorithms/city_map.py`: 시드로 만드는 대형 복합 도심 지도
+- `algorithms/city_explore.py`: 고른 x축과 y축으로 복합 도심 결과 분석
 - `algorithms/stats.py`: 신뢰구간, 검정 등 통계 계산 (공통)
 - `algorithms/random_generator.py`: 시드로 재현되는 난수
 - `server.py`: 화면의 요청을 받아 위 알고리즘을 실행
 - `ui/index.html`, `ui/style.css`: 화면 구성과 모양
-- `ui/app.js`(상황 선택·버튼·편집), `dynamic.js`(동적 상황), `large.js`(대형 그리드), `sweep.js`(조건 변화 그래프), `city.js`(복합 도심 통계)
-- `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간 그래프), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행), `api.js`(Python 호출)
+- `ui/app.js`(상황 선택·버튼·편집), `dynamic.js`(동적 상황), `large.js`(대형 그리드), `sweep.js`(조건 변화 그래프), `city.js`(복합 도심 통계), `explore.js`(축을 골라 분석)
+- `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간·산점도 그래프), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행), `api.js`(Python 호출)
 
 ## 비교용 지도
 

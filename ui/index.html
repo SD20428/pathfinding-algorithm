@@ -347,7 +347,22 @@
     <div id="cityResult" class="hidden">
       <div class="city-tiles" id="cityTiles"></div>
       <ul class="city-findings" id="cityFindings"></ul>
-      <div class="charts" id="cityCharts"></div>
+      <h3>축을 골라 분석하기</h3>
+      <div class="sweep-controls axis-controls">
+        <label>x축<select id="cityX"></select></label>
+        <label>y축<select id="cityY"></select></label>
+      </div>
+      <div id="cityExploreStatus" class="status hidden"></div>
+      <div id="cityExplore">
+        <div id="cityExploreChart"></div>
+        <ul class="city-findings" id="cityExploreFindings"></ul>
+        <div class="table-scroll"><table class="compare" id="cityExploreTable"></table></div>
+      </div>
+      <details id="cityFixed">
+        <summary>기본 그래프 6개 보기</summary>
+        <div class="charts" id="cityCharts"></div>
+      </details>
+      <h3>방법별 요약</h3>
       <div class="table-scroll"><table class="compare" id="cityTable"></table></div>
       <p class="small" id="cityNote"></p>
       <div class="sweep-controls">

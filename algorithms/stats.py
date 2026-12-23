@@ -54,12 +54,34 @@ def sign_test(wins, losses):
     return math.erfc(max(0, abs(wins - losses) - 1) / math.sqrt(2 * n))
 
 
-def histogram(values, bins=40):
-    """양 끝 0.5%는 가장자리 막대에 합쳐서 셉니다."""
+def correlation(xs, ys):
+    """피어슨 상관계수 r과 95% 신뢰구간 (피셔 변환). 한쪽 값이 모두 같으면 계산할 수 없습니다."""
+    n = len(xs)
+    if n < 4 or min(xs) == max(xs) or min(ys) == max(ys):
+        return None
+    mean_x, mean_y = sum(xs) / n, sum(ys) / n
+    together = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    spread = math.sqrt(sum((x - mean_x) ** 2 for x in xs)) * math.sqrt(sum((y - mean_y) ** 2 for y in ys))
+    r = max(-1.0, min(1.0, together / spread))
+    if abs(r) > 1 - 1e-12:
+        return {"r": r, "low": r, "high": r}
+    center, half = math.atanh(r), Z / math.sqrt(n - 3)
+    return {"r": r, "low": math.tanh(center - half), "high": math.tanh(center + half)}
+
+
+def histogram(values, bins=40, step=None):
+    """양 끝 0.5%는 가장자리 막대에 합쳐서 셉니다.
+
+    step은 값의 최소 단위입니다. 막대 너비를 그 배수로 맞춰야 막대마다 들어가는 값의 개수가 같습니다.
+    """
     ordered = sorted(values)
     low, high = percentile(ordered, 0.005), percentile(ordered, 0.995)
     width = (high - low) / bins or 1
+    if step:
+        low = math.floor(low / step + 1e-6) * step
+        width = max(1, math.ceil((high - low) / bins / step - 1e-6)) * step
+        bins = math.floor((high - low) / width + 1e-6) + 1
     counts = [0] * bins
     for value in values:
-        counts[max(0, min(bins - 1, int((value - low) / width)))] += 1
+        counts[max(0, min(bins - 1, math.floor((value - low) / width + 1e-6)))] += 1
     return {"low": low, "width": width, "counts": counts}
