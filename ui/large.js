@@ -6,7 +6,7 @@ import { fillTable, median, readInteger, round, runJobs, saveCsv } from './tools
 
 const $ = id => document.getElementById(id);
 
-const KINDS = ['평지', '장애물 20%', '비용 혼합(선호 없음)', '비용 혼합(선호 있음)']; // large_grid.py와 같아야 합니다.
+const KINDS = ['평지', '장애물 20%', '비용 혼합(선호 없음)', '비용 혼합(선호 있음)', '복합 도심']; // large_grid.py, city_map.py와 같아야 합니다.
 const SIZES = [20, 50, 100, 150, 200];
 
 const METHODS = {
@@ -25,6 +25,7 @@ let data = null;
 let views = {};
 let animation = null;
 let sizeReport = null;
+let runLarge = null;
 
 function showStatus(id, message, type = '') {
   $(id).textContent = message;
@@ -230,6 +231,15 @@ async function runSizes() {
   }
 }
 
+// 통계 화면에서 고른 시드의 도심 지도를 탐색 범위 비교에 띄웁니다.
+export function showCity(size, seed) {
+  $('largeKind').value = '복합 도심';
+  $('largeSize').value = size;
+  $('largeSeed').value = seed;
+  $('largeKind').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return runLarge();
+}
+
 // ---------- 버튼 연결 ----------
 
 export function setUpLarge({ whileLocked }) {
@@ -238,12 +248,12 @@ export function setUpLarge({ whileLocked }) {
   for (const kind of KINDS) {
     const label = document.createElement('label');
     const box = document.createElement('input');
-    Object.assign(box, { type: 'checkbox', value: kind, checked: true });
+    Object.assign(box, { type: 'checkbox', value: kind, checked: kind !== '복합 도심' });
     label.append(box, kind);
     $('sizeKinds').append(label);
   }
 
-  $('runLarge').onclick = whileLocked(async () => {
+  runLarge = whileLocked(async () => {
     cancelAnimationFrame(animation);
     data = await requestLarge({
       kind: $('largeKind').value, size: Number($('largeSize').value), seed: readInteger('largeSeed') - 1, detail: true,
@@ -253,6 +263,7 @@ export function setUpLarge({ whileLocked }) {
     showStatus('largeStatus', `${data.size}×${data.size} 지도에서 네 탐색을 같은 속도로 재생합니다. 적게 확인한 방법이 먼저 끝납니다.`, 'ok');
     replay();
   }, (message, type) => showStatus('largeStatus', message, type));
+  $('runLarge').onclick = runLarge;
   $('replayLarge').onclick = replay;
 
   $('runSizes').onclick = runSizes;

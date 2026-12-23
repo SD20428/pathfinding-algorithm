@@ -7,7 +7,7 @@ import random
 import time
 from statistics import median
 
-from . import astar, bfs, dijkstra
+from . import astar, bfs, city_map, dijkstra
 from .grid_map import CROWD, NORMAL, PREFERRED, SLOPE, WALL, Costs, GridMap
 
 COSTS = Costs(base=1, crowd=5, slope=3, preferred=0.4, diagonal=False)
@@ -29,8 +29,10 @@ def random_map(kind, size, seed):
     출발지와 목적지의 상대 위치는 seed로만 정합니다. 따라서 seed가 같으면 두 지점의 거리가
     지도 크기에 비례하고, 크기별 비교에 위치 차이가 섞이지 않습니다.
     """
-    if kind not in MAP_KINDS or not MIN_SIZE <= size <= MAX_SIZE:
+    if kind not in (*MAP_KINDS, city_map.KIND) or not MIN_SIZE <= size <= MAX_SIZE:
         raise ValueError(f"지도 종류를 확인하고 크기를 {MIN_SIZE}~{MAX_SIZE}로 정하세요.")
+    if kind == city_map.KIND:
+        return city_map.random_city(size, seed)
     wall_rate, zones = MAP_KINDS[kind]
     rng = random.Random(f"{kind}/{size}/{seed}")
     places = random.Random(f"위치/{seed}")
@@ -72,21 +74,28 @@ SEARCHES = {
 }
 
 
+def measure(grid, repeats=REPEATS, names=tuple(SEARCHES)):
+    """같은 지도에서 방법들을 실행해 ({방법: (경로, 확장한 칸 수)}, {방법: 시간 중앙값 ms})를 반환합니다."""
+    names = list(names)
+    times = {name: [] for name in names}
+    outcome = {}
+    # 방법을 번갈아 실행하고 순서도 돌려, 컴퓨터 상태나 실행 순서가 한 방법에만 영향을 주지 않게 합니다.
+    for turn in range(repeats):
+        shift = turn % len(names)
+        for name in names[shift:] + names[:shift]:
+            started = time.perf_counter()
+            outcome[name] = SEARCHES[name](grid)
+            times[name].append((time.perf_counter() - started) * 1000)
+    return outcome, {name: median(values) for name, values in times.items()}
+
+
 def run(kind, size, seed, detail):
     """detail이 True면 지도, 경로, 칸을 확인한 순서까지 보냅니다."""
     grid = random_map(kind, size, seed)
-    times = {name: [] for name in SEARCHES}
-    outcome = {}
-    # 방법을 번갈아 실행해 컴퓨터 상태 변화가 한 방법에만 영향을 주지 않게 합니다.
-    for _ in range(REPEATS):
-        for name, search in SEARCHES.items():
-            started = time.perf_counter()
-            outcome[name] = search(grid)
-            times[name].append((time.perf_counter() - started) * 1000)
-
+    outcome, times = measure(grid)
     results = {}
     for name, (path, expanded) in outcome.items():
-        results[name] = {**grid.summarize_path(path), "expanded": expanded, "time": median(times[name])}
+        results[name] = {**grid.summarize_path(path), "expanded": expanded, "time": times[name]}
         if detail:
             trace = []
             SEARCHES[name](grid, trace=trace)

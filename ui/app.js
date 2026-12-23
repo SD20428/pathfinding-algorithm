@@ -1,6 +1,7 @@
 // 화면의 시작점: 버튼과 입력을 연결합니다. 경로 계산은 모두 파이썬이 합니다.
 
 import { requestAstar, requestBfs, requestDijkstra, requestQLearning, requestRepeat } from './api.js';
+import { drawCity, openCity, setUpCity } from './city.js';
 import { drawAll, drawChart } from './draw.js';
 import { drawDynamic, pauseDynamic, resetDynamic, setUpDynamic } from './dynamic.js';
 import { drawLarge, setUpLarge } from './large.js';
@@ -10,6 +11,7 @@ import {
   TYPES, state, samePosition, isInside,
   clearPaths, loadDrawnMap, loadEmptyMap, loadExampleMap, loadExperimentMap,
 } from './state.js';
+import { drawSaved, openSaved } from './saved.js';
 import { clearSweep, drawSweep, runSweep, saveSweep } from './sweep.js';
 
 const $ = id => document.getElementById(id);
@@ -313,13 +315,17 @@ bindSlider('decay', 'vDecay', decimals(3));
 
 // ---------- 상황 선택 ----------
 
-const MODES = ['static', 'dynamic', 'large'];
+const MODES = ['static', 'dynamic', 'large', 'stats'];
 let mode = 'static';
 
 function redraw() {
   if (mode === 'static') drawAll();
   if (mode === 'dynamic') drawDynamic();
-  if (mode === 'large') drawLarge();
+  if (mode === 'large') {
+    drawLarge();
+    drawCity();
+  }
+  if (mode === 'stats') drawSaved();
 }
 
 function selectMode(next) {
@@ -336,6 +342,8 @@ function selectMode(next) {
   if (mode === 'dynamic') document.querySelector('.tabs button[data-tab="map"]').click();
   redraw();
   if (mode === 'static') drawSweep();
+  if (mode === 'large') openCity();
+  if (mode === 'stats') openSaved();
 }
 
 $('modes').onclick = event => {
@@ -346,5 +354,6 @@ window.addEventListener('hashchange', () => selectMode(location.hash.slice(1)));
 
 setUpDynamic({ readInputs, whileLocked });
 setUpLarge({ whileLocked });
+setUpCity();
 showExampleMap();
 selectMode(location.hash.slice(1));

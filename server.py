@@ -5,12 +5,14 @@
 """
 
 import json
+import subprocess
 import sys
+import threading
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from algorithms import astar, bfs, dijkstra, dynamic, large_grid, q_learning, repeat_experiment
+from algorithms import astar, bfs, city_experiment, dijkstra, dynamic, large_grid, q_learning, repeat_experiment, saved_results
 from algorithms.grid_map import Costs, GridMap
 
 HOST = "127.0.0.1"  # 이 컴퓨터에서만 접속 가능
@@ -83,6 +85,60 @@ def handle_large(data):
     return large_grid.run(data["kind"], int(data["size"]), int(data["seed"]), bool(data["detail"]))
 
 
+# 1만 시드 실험은 오래 걸리므로 별도의 프로세스에서 실행하고, 화면은 진행 상황만 물어봅니다.
+city_job = {"process": None, "size": None, "target": None}
+city_lock = threading.Lock()
+
+
+def city_status(size):
+    process = city_job["process"]
+    running = process is not None and process.poll() is None
+    failed = process is not None and process.poll() not in (None, 0) and not city_job.get("stopped")
+    return {
+        "running": running,
+        "failed": failed,
+        "runningSize": city_job["size"],
+        "target": city_job["target"],
+        "saved": len(city_experiment.load(city_job["size"] if running else size)),
+    }
+
+
+def handle_city_start(data):
+    size, count = int(data["size"]), int(data["count"])
+    city_experiment.csv_path(size)  # 크기가 올바른지 확인
+    count = max(1, min(city_experiment.MAX_COUNT, count))
+    with city_lock:
+        process = city_job["process"]
+        if process is None or process.poll() is not None:
+            city_job.update(size=size, target=count, stopped=False, process=subprocess.Popen(
+                [sys.executable, "-m", "algorithms.city_experiment", str(count), str(size)],
+                cwd=Path(__file__).resolve().parent, stdout=subprocess.DEVNULL,
+            ))
+    return city_status(size)
+
+
+def handle_city_stop(data):
+    with city_lock:
+        process = city_job["process"]
+        if process is not None and process.poll() is None:
+            city_job["stopped"] = True
+            process.terminate()
+            process.wait()
+    return city_status(int(data["size"]))
+
+
+def handle_city_status(data):
+    return city_status(int(data["size"]))
+
+
+def handle_city_summary(data):
+    return city_experiment.analyze(int(data["size"]))
+
+
+def handle_saved_results(data):
+    return saved_results.analyze()
+
+
 ROUTES = {
     "/api/bfs": handle_bfs,
     "/api/dijkstra": handle_dijkstra,
@@ -91,6 +147,11 @@ ROUTES = {
     "/api/repeat": handle_repeat,
     "/api/dynamic": handle_dynamic,
     "/api/large": handle_large,
+    "/api/city/start": handle_city_start,
+    "/api/city/stop": handle_city_stop,
+    "/api/city/status": handle_city_status,
+    "/api/city/summary": handle_city_summary,
+    "/api/saved-results": handle_saved_results,
 }
 
 
@@ -119,6 +180,8 @@ class RequestHandler(SimpleHTTPRequestHandler):
             self.send_json(422, {"error": "출발점 주위가 장애물로 완전히 막혀 있어 학습을 진행할 수 없습니다."})
         except dynamic.NoPathError:
             self.send_json(422, {"error": "목적지까지 갈 수 있는 경로가 없어 비교할 수 없습니다."})
+        except FileNotFoundError as error:
+            self.send_json(404, {"error": f"결과 파일이 없습니다: {Path(error.filename).name}"})
         except (KeyError, IndexError, TypeError, ValueError) as error:
             self.send_json(400, {"error": f"입력값이 올바르지 않습니다: {error}"})
 
@@ -154,6 +217,9 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         print("서버를 종료합니다.")
+    finally:
+        if city_job["process"] is not None and city_job["process"].poll() is None:
+            city_job["process"].terminate()  # 저장된 시드는 남아 있어 다음에 이어서 실행됩니다.
 
 
 if __name__ == "__main__":
