@@ -1,5 +1,7 @@
 // 오른쪽 패널의 결과 표시: 비교표, 학습 통계, 반복 실행 결과
 
+import { formatMs } from './tools.js';
+
 const REPEAT_GUIDE = '여러 시드로 반복 실행을 누르면 시드마다 학습을 다시 수행하여 평균·최솟값·최댓값과 A* 최적 경로 도달 횟수를 보여줍니다.';
 
 // 표에 표시 중인 지표 (b: BFS, d: 다익스트라, a: A*, q: Q-learning)
@@ -12,7 +14,7 @@ export function showStatus(message, type = '') {
   document.getElementById('status').className = 'status ' + type;
 }
 
-// column은 shown의 이름 중 하나, metrics는 파이썬이 보낸 지표(경로가 없으면 null)입니다.
+// column은 shown의 이름 중 하나, metrics는 계산한 지표(경로가 없으면 null)입니다.
 export function showMetrics(column, metrics) {
   shown[column] = metrics;
   setText(column + 'Exists', metrics ? '예' : '아니오');
@@ -24,7 +26,7 @@ export function showMetrics(column, metrics) {
   // Q-learning은 칸을 확장하지 않으므로 expanded에 학습 횟수가 들어 있습니다.
   const unit = column === 'q' ? '회 학습' : '';
   setText(column + 'Expanded', metrics ? metrics.expanded + unit : '-');
-  setText(column + 'Time', metrics ? metrics.time.toFixed(1) + '\u00a0ms' : '-');
+  setText(column + 'Time', metrics ? formatMs(metrics.time) + '\u00a0ms' : '-');
   for (const other of ['b', 'd', 'q']) showGap(other);
 }
 

@@ -1,5 +1,5 @@
 // 조건 변화 그래프: 조건 하나를 단계별로 바꿔 가며 A*와 Q-learning의 경로 비용을 비교합니다.
-// 계산은 값마다 파이썬의 반복 실험(algorithms/repeat_experiment.py)을 호출해서 합니다.
+// 계산은 값마다 반복 실험(algorithms/repeat-experiment.js)을 호출해서 합니다.
 
 import { requestRepeat } from './api.js';
 import { saveCsv } from './tools.js';
@@ -8,7 +8,7 @@ const asNumber = value => value.toLocaleString();
 const asPercent = value => Math.round(value * 100) + '%';
 
 // even이 true면 값의 크기와 상관없이 같은 간격으로 그립니다.
-// group은 파이썬에 보내는 입력에서 이 조건이 들어 있는 위치입니다.
+// group은 계산에 넣는 입력에서 이 조건이 들어 있는 위치입니다.
 const CONDITIONS = {
   crowd: { label: '혼잡 추가 비용', group: 'costs', values: [0, 1, 2, 3, 4, 6, 8, 10, 12], format: asNumber },
   slope: { label: '경사 추가 비용', group: 'costs', values: [0, 1, 2, 3, 4, 6, 8, 10, 12], format: asNumber },

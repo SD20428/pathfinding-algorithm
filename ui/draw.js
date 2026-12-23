@@ -3,7 +3,7 @@
 import { TYPES, state, samePosition } from './state.js';
 
 const CELL_COLORS = ['#ffffff', '#344054', '#fdb022', '#8b5cf6', '#2e90fa']; // TYPES 순서
-const ARROWS = ['↑', '→', '↓', '←', '↗', '↘', '↙', '↖'];                    // 파이썬의 행동 번호 순서
+const ARROWS = ['↑', '→', '↓', '←', '↗', '↘', '↙', '↖'];                    // algorithms/grid-map.js의 행동 번호 순서
 const LINE_COLOR = '#d0d5dd';
 
 const mapCanvas = document.getElementById('grid');

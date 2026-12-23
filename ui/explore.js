@@ -1,7 +1,7 @@
 // 축을 골라 분석하기: 복합 도심 결과에서 고른 x축과 y축의 관계나 분포를 보여 줍니다.
-// 통계 계산은 algorithms/city_explore.py가 합니다.
+// 통계 계산은 algorithms/city-explore.js가 합니다.
 
-import { requestCity } from './api.js';
+import { requestCityExplore } from './api.js';
 import { drawHistogram, drawScatter } from './stat-chart.js';
 import { fillTable } from './tools.js';
 
@@ -127,7 +127,7 @@ function show() {
 export async function loadExplore(size) {
   const current = ++requestNumber;
   try {
-    const next = await requestCity('explore', { size, ...chosen });
+    const next = await requestCityExplore({ size, ...chosen });
     if (current !== requestNumber) return; // 기다리는 사이에 축이나 크기를 바꾼 경우
     result = next;
     showStatus('');
@@ -136,7 +136,7 @@ export async function loadExplore(size) {
   } catch (error) {
     if (current !== requestNumber) return;
     $('cityExplore').classList.add('hidden');
-    showStatus(error.message.includes('없는 주소') ? '서버가 이전 버전입니다. 서버 창을 닫고 start.bat을 다시 실행하세요.' : error.message, 'err');
+    showStatus(error.message, 'err');
   }
 }
 

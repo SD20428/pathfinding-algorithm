@@ -11,7 +11,7 @@ function makeTicks(max) {
   return Array.from({ length: Math.ceil((max || 1) / step - 1e-9) + 1 }, (_, i) => Number((i * step).toPrecision(6)));
 }
 
-const format = value => (value === null ? '-' : value.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+const format = value => (value === null ? '-' : value.toLocaleString(undefined, value < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 }));
 
 // series: [{ name, color, dash, values }], values의 null은 값이 없는 지점입니다.
 export function drawLineChart(box, { title, xName, xLabels, series }, metric, max) {

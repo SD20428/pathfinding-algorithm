@@ -2,11 +2,11 @@
 
 import { requestLarge } from './api.js';
 import { drawLineChart } from './line-chart.js';
-import { fillTable, median, readInteger, round, runJobs, saveCsv } from './tools.js';
+import { fillTable, formatMs, median, readInteger, round, runJobs, saveCsv } from './tools.js';
 
 const $ = id => document.getElementById(id);
 
-const KINDS = ['평지', '장애물 20%', '비용 혼합(선호 없음)', '비용 혼합(선호 있음)', '복합 도심']; // large_grid.py, city_map.py와 같아야 합니다.
+const KINDS = ['평지', '장애물 20%', '비용 혼합(선호 없음)', '비용 혼합(선호 있음)', '복합 도심']; // algorithms/large-grid.js, city-map.js와 같아야 합니다.
 const SIZES = [20, 50, 100, 150, 200];
 
 const METHODS = {
@@ -46,7 +46,7 @@ function makeViews() {
     const note = document.createElement('p');
     const { expanded, cost, time } = data.results[key];
     const open = data.cells.filter(kind => kind !== 1).length;
-    note.textContent = `확인한 칸 ${expanded.toLocaleString()}개 (${(expanded / open * 100).toFixed(0)}%) · 비용 ${cost.toFixed(1)} · ${time.toFixed(2)} ms`;
+    note.textContent = `확인한 칸 ${expanded.toLocaleString()}개 (${(expanded / open * 100).toFixed(0)}%) · 비용 ${cost.toFixed(1)} · ${formatMs(time)} ms`;
     canvas.setAttribute('aria-label', `${name}: ${note.textContent}`);
     box.append(heading, canvas, note);
     views[key] = { ctx: canvas.getContext('2d'), color, drawn: 0, finished: false };
@@ -154,7 +154,7 @@ function makeSizeReport(results, kinds) {
       const middle = (column, digits) => round(median(group.map(row => row[column])), digits);
       const row = { 지도: kind, 크기: size, '지도 수': group.length };
       for (const { name } of Object.values(METHODS)) row[`${name} 확장`] = middle(`${name} 확장`, 0);
-      for (const { name } of Object.values(METHODS)) row[`${name} ms`] = middle(`${name} ms`);
+      for (const { name } of Object.values(METHODS)) row[`${name} ms`] = middle(`${name} ms`, 4);
       for (const { name } of [METHODS.a, METHODS.f]) {
         row[`${name} 속도 배율`] = round(median(group.map(r => r['다익스트라 ms'] / r[`${name} ms`])));
       }

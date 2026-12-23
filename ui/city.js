@@ -1,11 +1,13 @@
-// 복합 도심 통계 분석: 1만 개 이상의 시드로 실험하고, 저장된 결과를 분석해 보여 줍니다.
-// 실험과 통계 계산은 algorithms/city_experiment.py가 합니다.
+// 복합 도심 통계 분석: 수많은 시드로 실험하고, 저장된 결과를 분석해 보여 줍니다.
+// 실험과 통계 계산은 algorithms/city-experiment.js가 합니다.
 
-import { requestCity } from './api.js';
+import { COLUMNS } from './algorithms/city-experiment.js';
+import { getCityStatus, requestCitySummary, startCity, stopCity } from './api.js';
 import { drawExplore, loadExplore, setUpExplore } from './explore.js';
 import { showCity } from './large.js';
 import { drawHistogram, drawIntervals } from './stat-chart.js';
-import { fillTable, readInteger, round } from './tools.js';
+import { clearRows, readRows } from './store.js';
+import { downloadCsv, fillTable, readInteger, round } from './tools.js';
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -14,6 +16,12 @@ const NAMES = { b: 'BFS', d: '다익스트라', a: 'A*' };
 let summary = null;
 let polling = false;
 let first = null; // 남은 시간을 계산하기 위한 시작 시점: { saved, time }
+
+// 결과의 출처
+const SOURCES = {
+  sample: '미리 실행해 둔 예시 결과이며, 시간은 다른 컴퓨터의 파이썬 프로그램으로 잰 값입니다.',
+  mine: '이 브라우저에 저장된 결과이며, 시간은 이 기기의 브라우저에서 잰 값입니다.',
+};
 
 const times = value => value.toFixed(2) + '배';
 const percent = (value, digits = 1) => (value * 100).toFixed(digits) + '%';
@@ -136,16 +144,16 @@ function showSummary() {
     방법: name,
     '비용: 중앙값 (5~95%)': cell(methods[key].비용, 1),
     '확장한 칸 수: 중앙값 (5~95%)': cell(methods[key].확장, 0),
-    '시간(ms): 중앙값 (5~95%)': cell(methods[key].ms, 2),
+    '시간(ms): 중앙값 (5~95%)': cell(methods[key].ms, 3),
   })));
-  $('cityNote').textContent = `시드별 원본: ${summary.file} · 배율의 평균은 기하평균입니다. 시간은 이 컴퓨터에서 잰 값이며, 결론은 이 방식으로 만든 도심 지도에 한정됩니다.`;
+  $('cityNote').textContent = `${SOURCES[summary.source]} 배율의 평균은 기하평균이며, 결론은 이 방식으로 만든 도심 지도에 한정됩니다.`;
   $('citySeed').max = count;
   drawCity();
 }
 
 async function loadSummary() {
   const size = chosenSize();
-  const result = await requestCity('summary', { size });
+  const result = await requestCitySummary({ size });
   if (size !== chosenSize()) return; // 불러오는 사이에 크기를 바꾼 경우
   summary = result;
   showSummary();
@@ -154,7 +162,7 @@ async function loadSummary() {
 
 // ---------- 실험 진행 ----------
 
-function showProgress({ running, failed, runningSize, target, saved }) {
+function showProgress({ running, failed, runningSize, target, saved, sample }) {
   $('startCity').disabled = running;
   $('stopCity').disabled = !running;
   $('cityProgress').classList.toggle('hidden', !running);
@@ -163,10 +171,11 @@ function showProgress({ running, failed, runningSize, target, saved }) {
     const speed = (saved - first.saved) / (Date.now() - first.time);
     const minutes = speed > 0 ? Math.ceil((target - saved) / speed / 60000) : null;
     $('cityProgress').value = Math.min(1, saved / target);
-    showStatus(`${runningSize}×${runningSize} 실험 중… 시드 ${saved.toLocaleString()} / ${target.toLocaleString()}개 저장${minutes === null ? '' : ` · 약 ${minutes}분 남음`}. 정확히 재려면 다른 프로그램을 닫아 두세요.`);
+    showStatus(`${runningSize}×${runningSize} 실험 중… 시드 ${saved.toLocaleString()} / ${target.toLocaleString()}개 저장${minutes === null ? '' : ` · 약 ${minutes}분 남음`}. 이 탭을 닫으면 멈추고, 나중에 이어서 할 수 있습니다.`);
   } else {
     first = null;
-    if (failed) showStatus('실험이 오류로 멈췄습니다. 결과 CSV를 엑셀에서 열어 두었다면 닫고 이어하기를 누르세요.', 'err');
+    if (failed) showStatus('실험이 오류로 멈췄습니다. 저장 공간이 남아 있는지 확인하고 이어하기를 누르세요.', 'err');
+    else if (sample) showStatus('미리 실행해 둔 예시 결과입니다. ‘실험 시작’을 누르면 이 기기에서 잰 결과를 따로 모읍니다.', 'ok');
     else if (saved) showStatus(`저장된 시드 ${saved.toLocaleString()}개를 분석했습니다. 시드 개수를 늘리고 이어하기를 누르면 추가로 실행합니다.`, 'ok');
     else showStatus('저장된 결과가 없습니다. ‘실험 시작’을 누르세요.');
   }
@@ -177,11 +186,11 @@ async function follow() {
   if (polling) return;
   polling = true;
   try {
-    let status = await requestCity('status', { size: chosenSize() });
+    let status = await getCityStatus(chosenSize());
     showProgress(status);
     while (status.running) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS));
-      status = await requestCity('status', { size: chosenSize() });
+      status = await getCityStatus(chosenSize());
       showProgress(status);
     }
     await loadSummary();
@@ -201,25 +210,45 @@ export async function openCity() {
   follow();
 }
 
+// 버튼의 작업을 실행하고, 오류가 나면 상태 칸에 표시합니다.
+const reportErrors = run => async () => {
+  try {
+    await run();
+  } catch (error) {
+    showStatus(error.message, 'err');
+  }
+};
+
+async function saveMine() {
+  const size = chosenSize();
+  const rows = await readRows(size);
+  if (rows.length) downloadCsv([COLUMNS.join(','), ...rows], `city_${size}`);
+  else showStatus(`${size}×${size} 크기로 직접 실행한 결과가 아직 없습니다.`, 'err');
+}
+
+async function clearMine() {
+  const size = chosenSize();
+  if ((await getCityStatus(size)).running) {
+    showStatus('실험을 중지한 뒤에 지울 수 있습니다.', 'err');
+  } else if (confirm(`이 브라우저에 저장된 ${size}×${size} 실험 결과를 모두 지울까요? 되돌릴 수 없습니다.`)) {
+    await clearRows(size);
+    await openCity();
+  }
+}
+
 export function setUpCity() {
+  $('saveCity').onclick = reportErrors(saveMine);
+  $('clearCity').onclick = reportErrors(clearMine);
   setUpExplore(chosenSize);
   $('cityFixed').ontoggle = drawCity;
   $('citySize').onchange = openCity;
-  $('startCity').onclick = async () => {
-    try {
-      showProgress(await requestCity('start', { size: chosenSize(), count: readInteger('cityCount') }));
-      follow();
-    } catch (error) {
-      showStatus(error.message, 'err');
-    }
-  };
-  $('stopCity').onclick = async () => {
-    try {
-      await requestCity('stop', { size: chosenSize() });
-      follow();
-    } catch (error) {
-      showStatus(error.message, 'err');
-    }
-  };
+  $('startCity').onclick = reportErrors(async () => {
+    showProgress(await startCity(chosenSize(), readInteger('cityCount')));
+    follow();
+  });
+  $('stopCity').onclick = reportErrors(async () => {
+    await stopCity(chosenSize());
+    follow();
+  });
   $('showCitySeed').onclick = () => showCity(chosenSize(), readInteger('citySeed'));
 }

@@ -1,9 +1,9 @@
-// 동적 상황: 파이썬이 계산한 이동 과정을 시점별로 재생하고, 여러 변화로 반복해 비교합니다.
+// 동적 상황: algorithms/dynamic.js가 계산한 이동 과정을 시점별로 재생하고, 여러 변화로 반복해 비교합니다.
 
 import { requestDynamic } from './api.js';
 import { drawMoment } from './draw.js';
 import { state } from './state.js';
-import { fillTable, mean, readInteger, round, runJobs, saveCsv } from './tools.js';
+import { fillTable, formatMs, mean, readInteger, round, runJobs, saveCsv } from './tools.js';
 
 const $ = id => document.getElementById(id);
 
@@ -16,7 +16,7 @@ const AGENTS = {
 };
 const FRAME_MS = 450;
 
-let simulation = null; // 파이썬이 보낸 결과: { events, agents }
+let simulation = null; // 계산 결과: { events, agents }
 let timer = null;
 let repeatRows = [];
 
@@ -98,8 +98,8 @@ function showResult() {
     ['누적 비용', m => (m.arrived ? m.cost.toFixed(2) : `도착 못 함 (${m.cost.toFixed(2)}까지)`)],
     ['다시 계획한 횟수', m => m.replans],
     ['확장한 칸 수', (m, key) => (key === 'q' ? `${m.expanded.toLocaleString()}회 학습` : m.expanded)],
-    ['처음 계획 시간', m => m.firstTime.toFixed(2) + '\u00a0ms'],
-    ['재계획 시간 합', m => m.replanTime.toFixed(2) + '\u00a0ms'],
+    ['처음 계획 시간', m => formatMs(m.firstTime) + '\u00a0ms'],
+    ['재계획 시간 합', m => formatMs(m.replanTime) + '\u00a0ms'],
   ];
   fillTable($('dynamicTable'), rows.map(([label, valueOf]) => ({
     지표: label,
@@ -127,7 +127,7 @@ function showRepeat(results) {
     return {
       '변화 번호': job, 방법: name, 도착: m.arrived ? 'O' : 'X', '이동 횟수': m.steps, '제자리 대기': m.waits,
       '누적 비용': round(m.cost), '다시 계획한 횟수': m.replans, '확장한 칸 수(학습 횟수)': m.expanded,
-      '처음 계획 ms': round(m.firstTime, 3), '재계획 ms': round(m.replanTime, 3),
+      '처음 계획 ms': round(m.firstTime, 4), '재계획 ms': round(m.replanTime, 4),
     };
   }));
   fillTable($('repeatTable'), Object.values(AGENTS).map(({ name }) => {
@@ -141,8 +141,8 @@ function showRepeat(results) {
       '평균 이동 횟수': average('이동 횟수', 1),
       '평균 재계획 횟수': average('다시 계획한 횟수', 1),
       '평균 확장한 칸 수(학습 횟수)': average('확장한 칸 수(학습 횟수)', 0),
-      '평균 처음 계획(ms)': average('처음 계획 ms'),
-      '평균 재계획 합(ms)': average('재계획 ms'),
+      '평균 처음 계획(ms)': average('처음 계획 ms', 4),
+      '평균 재계획 합(ms)': average('재계획 ms', 4),
     };
   }));
   $('saveDynamic').classList.remove('hidden');

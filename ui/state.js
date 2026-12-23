@@ -1,6 +1,6 @@
 // 화면이 기억하는 지도와 결과, 그리고 지도를 만드는 함수들입니다.
 
-// 칸 종류 번호는 algorithms/grid_map.py와 같아야 합니다.
+// 칸 종류 번호는 algorithms/grid-map.js와 같아야 합니다.
 export const TYPES = { NORMAL: 0, WALL: 1, CROWD: 2, SLOPE: 3, PREFERRED: 4 };
 
 export const state = {

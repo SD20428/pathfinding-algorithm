@@ -1,4 +1,4 @@
-// 화면의 시작점: 버튼과 입력을 연결합니다. 경로 계산은 모두 파이썬이 합니다.
+// 화면의 시작점: 버튼과 입력을 연결합니다. 경로 계산은 algorithms 폴더의 코드가 합니다.
 
 import { requestAstar, requestBfs, requestDijkstra, requestQLearning, requestRepeat } from './api.js';
 import { drawCity, openCity, setUpCity } from './city.js';
@@ -16,7 +16,7 @@ import { clearSweep, drawSweep, runSweep, saveSweep } from './sweep.js';
 const $ = id => document.getElementById(id);
 const numberOf = id => Number($(id).value);
 
-// ---------- 파이썬에 보낼 값 읽기 ----------
+// ---------- 계산에 필요한 값 읽기 ----------
 
 function readInputs() {
   return {
@@ -110,7 +110,7 @@ function lockScreen(locked) {
 function whileLocked(run, show = showStatus) {
   return async () => {
     lockScreen(true);
-    show('파이썬에서 계산 중입니다…');
+    show('계산 중입니다…');
     try {
       await run();
     } catch (error) {

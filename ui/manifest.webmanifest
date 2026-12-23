@@ -1,0 +1,17 @@
+{
+  "name": "경로 탐색 알고리즘 시뮬레이터",
+  "short_name": "경로 탐색",
+  "description": "BFS, 다익스트라, A*, Q-learning이 길을 찾는 방법을 비교합니다.",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#101828",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

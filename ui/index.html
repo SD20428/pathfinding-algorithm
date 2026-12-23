@@ -4,13 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>경로 탐색 알고리즘 시뮬레이터</title>
+  <meta name="description" content="BFS, 다익스트라, A*, Q-learning이 길을 찾는 방법을 비교하는 시뮬레이터" />
+  <meta name="theme-color" content="#101828" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
 </head>
 <body>
 
 <header>
   <h1>경로 탐색 알고리즘 시뮬레이터</h1>
   <p>BFS, 다익스트라, A*, Q-learning이 길을 찾는 방법을 세 가지 상황에서 직접 비교해 보세요.</p>
+  <button class="secondary hidden" id="install">앱으로 설치</button>
 </header>
 
 <nav id="modes">
@@ -333,14 +339,16 @@
   <section class="panel wide" id="cityPanel" data-mode="large">
     <h2>복합 도심 통계 분석</h2>
     <p class="small">비교용 지도 ‘복합 도심’을 크게 확장한 도시입니다. 건물 사이로 도로가 이어지고, 혼잡 구역은 도심(가운데)에 더 많이 생깁니다.
-      시드마다 건물, 구역, 출발지, 목적지가 모두 달라집니다. 시드 하나의 결과가 CSV의 한 줄로 저장되며, 중지해도 다음에 이어서 실행합니다.</p>
+      시드마다 건물, 구역, 출발지, 목적지가 모두 달라집니다. 결과는 이 브라우저에만 저장되며, 중지해도 다음에 이어서 실행합니다.</p>
     <div class="sweep-controls">
       <label>크기<select id="citySize">
         <option value="50">50 × 50</option><option value="100" selected>100 × 100</option><option value="200">200 × 200</option>
       </select></label>
-      <label>시드 개수<input id="cityCount" type="number" min="100" max="100000" step="1000" value="10000"></label>
+      <label>시드 개수<input id="cityCount" type="number" min="100" max="100000" step="100" value="1000"></label>
       <button class="primary" id="startCity">실험 시작 / 이어하기</button>
       <button class="warn" id="stopCity" disabled>중지</button>
+      <button class="secondary" id="saveCity">내 결과 저장 (CSV)</button>
+      <button class="secondary" id="clearCity">내 결과 지우기</button>
     </div>
     <div id="cityStatus" class="status" style="margin-top:10px"></div>
     <progress id="cityProgress" class="hidden" max="1" value="0"></progress>
@@ -397,19 +405,7 @@
   </section>
 </main>
 
-<!-- 이 파일을 더블클릭해서 연 경우: 파이썬 서버가 켜져 있으면 그 주소로 이동합니다. -->
-<script>
-  if (location.protocol === 'file:') {
-    const server = 'http://127.0.0.1:8765';
-    fetch(server, { mode: 'no-cors' })
-      .then(() => location.replace(server))
-      .catch(() => {
-        const box = document.getElementById('status');
-        box.className = 'status err';
-        box.textContent = '파이썬 서버가 꺼져 있습니다. 프로젝트 폴더의 start.bat을 실행한 뒤 새로고침하세요.';
-      });
-  }
-</script>
 <script type="module" src="app.js"></script>
+<script type="module" src="install.js"></script>
 </body>
 </html>

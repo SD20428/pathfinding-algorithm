@@ -10,6 +10,9 @@ export function median(values) {
 
 export const round = (value, digits = 2) => Number(value.toFixed(digits));
 
+// 시간은 0.01ms보다 짧을 수도 있어 자릿수 대신 유효숫자 3개로 표시합니다.
+export const formatMs = value => value.toLocaleString(undefined, { maximumSignificantDigits: 3 });
+
 // 입력 칸의 숫자를 허용 범위의 정수로 맞추고, 고친 값을 화면에도 보여 줍니다.
 export function readInteger(id) {
   const input = document.getElementById(id);
@@ -35,14 +38,18 @@ export function fillTable(table, rows) {
   for (const row of rows) {
     const line = body.insertRow();
     for (const value of Object.values(row)) {
-      line.insertCell().textContent = typeof value === 'number' ? value.toLocaleString() : value;
+      line.insertCell().textContent = typeof value === 'number' ? value.toLocaleString(undefined, { maximumFractionDigits: 4 }) : value;
     }
   }
 }
 
 export function saveCsv(rows, name) {
   const quote = value => (/[",\n]/.test(value) ? `"${String(value).replaceAll('"', '""')}"` : value);
-  const lines = [Object.keys(rows[0]), ...rows.map(row => Object.values(row))].map(line => line.map(quote).join(','));
+  downloadCsv([Object.keys(rows[0]), ...rows.map(row => Object.values(row))].map(line => line.map(quote).join(',')), name);
+}
+
+// lines: CSV의 줄 목록
+export function downloadCsv(lines, name) {
   const link = document.createElement('a');
   // 맨 앞의 BOM 문자가 있어야 엑셀에서 한글이 깨지지 않습니다.
   link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));

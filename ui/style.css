@@ -19,6 +19,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: system-ui,-apple-system,"Noto Sans KR",Segoe UI,sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 header {
@@ -273,7 +275,7 @@ button.warn {
   display: none;
 }
 
-@media(max-width:1120px) {
+@media(max-width:1340px) {
   main {
     grid-template-columns: 320px 1fr;
   }
@@ -291,7 +293,7 @@ button.warn {
   }
 }
 
-/* 파이썬이 계산하는 동안 화면을 잠급니다. */
+/* 계산하는 동안 화면을 잠급니다. */
 main[inert] {
   opacity: .6;
 }
@@ -598,4 +600,13 @@ button:disabled {
   .city-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+#install {
+  width: auto;
+  margin-top: 12px;
+}
+
+#install.hidden {
+  display: none;
 }

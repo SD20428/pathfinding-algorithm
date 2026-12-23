@@ -1,13 +1,15 @@
 # 경로 탐색 시뮬레이터
 
-BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 화면은 HTML, 계산은 Python이 담당합니다.
+BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 서버 없이 브라우저에서 계산하는 웹앱이며, 설치해서 앱처럼 쓰거나 인터넷 없이 열 수 있습니다.
 
 ## 실행
 
-1. [Python](https://www.python.org/downloads/) 3.9 이상을 설치합니다. 추가 라이브러리는 필요 없습니다.
-2. `start.bat`을 더블클릭하면 브라우저가 열립니다. (직접 실행: `py server.py`)
+`ui` 폴더가 웹앱 전체입니다. 빌드 과정은 없습니다. 파일을 직접 더블클릭하면 브라우저의 보안 제한 때문에 열리지 않으므로, 내 컴퓨터에서 볼 때는 `start.bat`을 실행하세요. ([Python](https://www.python.org/downloads/) 3.9 이상 필요)
 
-사용하는 동안 검은 창(서버)을 닫지 마세요. 서버가 켜져 있으면 `ui/index.html`을 직접 열어도 됩니다.
+## 배포
+
+1. GitHub 저장소의 Settings → Pages → Source를 **GitHub Actions**로 바꿉니다. (처음 한 번)
+2. `main`에 올리면 `.github/workflows/pages.yml`이 테스트를 실행하고, 통과하면 `ui` 폴더를 배포합니다.
 
 ## 세 가지 상황
 
@@ -21,13 +23,10 @@ BFS, 다익스트라, A*, Q-learning을 같은 지도에서 비교합니다. 화
 
 ## 복합 도심 통계 분석
 
-비교용 지도 ‘복합 도심’을 확장한 도시에서 시드를 1만 개 이상 바꿔 가며 BFS, 다익스트라, A*를 비교합니다. 대형 그리드 화면에서 실행하거나 아래처럼 직접 실행합니다.
+비교용 지도 ‘복합 도심’을 확장한 도시에서 시드를 바꿔 가며 BFS, 다익스트라, A*를 비교합니다. 대형 그리드 화면에서 실행합니다.
 
-```
-py -m algorithms.city_experiment 10000 100
-```
-
-- 모든 시드의 결과를 `experiments/results/city_크기.csv`에 한 줄씩 저장합니다. 중지해도 이어서 실행합니다.
+- 결과는 방문자의 브라우저(IndexedDB)에만 저장합니다. 중지하거나 탭을 닫아도 이어서 실행하며, CSV로 내려받을 수 있습니다.
+- 100×100은 미리 실행한 1만 시드의 예시 결과(`ui/data/city_100.csv`)를 먼저 보여 줍니다. 예시의 시간은 Python으로 잰 값이므로 직접 실행한 결과와 섞지 않습니다.
 - 시드가 같으면 같은 지도이므로, 화면에서 시드 번호를 넣어 그 지도의 탐색 과정을 다시 볼 수 있습니다.
 - x축과 y축을 직접 골라 두 값의 관계(산점도, 구간별 평균과 95% 신뢰구간, 상관계수)를 볼 수 있습니다. y축에 ‘시드 수’를 고르면 x축 값의 분포가 나옵니다. 점을 클릭하면 그 시드의 번호가 지도 보기 칸에 들어갑니다.
 - 지도마다 세 방법을 모두 실행해 짝지어 비교합니다. 배율은 기하평균과 95% 신뢰구간, 이긴 비율은 윌슨 신뢰구간과 부호검정으로 나타냅니다.
@@ -35,27 +34,21 @@ py -m algorithms.city_experiment 10000 100
 
 ## 구조
 
-| 화면의 기능 | 주소 | Python 파일 |
-|---|---|---|
-| BFS 경로 계산 | `/api/bfs` | `algorithms/bfs.py` |
-| 다익스트라 경로 계산 | `/api/dijkstra` | `algorithms/dijkstra.py` |
-| A* 경로 계산 | `/api/astar` | `algorithms/astar.py` |
-| Q-learning 학습 | `/api/q-learning` | `algorithms/q_learning.py` |
-| 여러 시드로 반복 실행, 조건 변화 그래프 | `/api/repeat` | `algorithms/repeat_experiment.py` |
-| 동적 상황 | `/api/dynamic` | `algorithms/dynamic.py` |
-| 대형 그리드 | `/api/large` | `algorithms/large_grid.py` |
-| 복합 도심 통계 분석 | `/api/city/…` | `algorithms/city_experiment.py` |
-
-- `algorithms/grid_map.py`: 지도, 이동 가능 칸, 비용 계산 (공통)
-- `algorithms/search_runner.py`: BFS, 다익스트라, A*의 실행 시간과 결과 정리 (공통)
-- `algorithms/city_map.py`: 시드로 만드는 대형 복합 도심 지도
-- `algorithms/city_explore.py`: 고른 x축과 y축으로 복합 도심 결과 분석
-- `algorithms/stats.py`: 신뢰구간, 검정 등 통계 계산 (공통)
-- `algorithms/random_generator.py`: 시드로 재현되는 난수
-- `server.py`: 화면의 요청을 받아 위 알고리즘을 실행
+- `ui/algorithms/`: 계산 코드. 화면과 관계없이 동작합니다.
+  - `bfs.js`, `dijkstra.js`, `astar.js`, `q-learning.js`: 네 알고리즘
+  - `repeat-experiment.js`(반복 실행), `dynamic.js`(동적 상황), `large-grid.js`(대형 그리드), `city-map.js`·`city-experiment.js`·`city-explore.js`(복합 도심)
+  - `grid-map.js`(지도와 비용), `search-runner.js`(시간 측정), `stats.js`(통계), `random-generator.js`·`map-random.js`(시드로 재현되는 난수)
+  - `handlers.js`: 화면의 요청을 받아 위 알고리즘을 실행
+- `ui/api.js` → `ui/worker.js`: 화면이 멈추지 않도록 계산을 별도의 작업자에서 실행
+- `ui/store.js`: 복합 도심 실험 결과 저장
+- `ui/sw.js`, `ui/install.js`, `ui/manifest.webmanifest`: 오프라인 사용과 앱 설치
 - `ui/index.html`, `ui/style.css`: 화면 구성과 모양
 - `ui/app.js`(상황 선택·버튼·편집), `dynamic.js`(동적 상황), `large.js`(대형 그리드), `sweep.js`(조건 변화 그래프), `city.js`(복합 도심 통계), `explore.js`(축을 골라 분석)
-- `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간·산점도 그래프), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행), `api.js`(Python 호출)
+- `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간·산점도 그래프), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행)
+- `tests/expected.json`, `tests/expected-python.json`: 이전 HTML·Python 버전의 계산 결과. 새 코드와 대조하는 정답입니다.
+- `server.py`, `start.bat`: 내 컴퓨터에서 `ui` 폴더를 여는 서버
+
+브라우저의 시계는 정밀하지 않으므로, 탐색 시간은 같은 탐색을 여러 번 반복한 평균으로 잽니다.
 
 ## 비교용 지도
 
@@ -71,14 +64,15 @@ py -m algorithms.city_experiment 10000 100
 
 ## 알고리즘 추가
 
-1. `algorithms/`에 `run(grid)` 함수가 있는 파일을 만듭니다.
-2. `server.py`의 `ROUTES`에 주소를 등록합니다.
+1. `ui/algorithms/`에 `findPath(grid)` 함수가 있는 파일을 만듭니다.
+2. `ui/algorithms/handlers.js`에 등록합니다.
 3. `ui/api.js`에 호출 함수를, `ui/index.html`과 `ui/app.js`에 버튼을 추가합니다.
+4. `ui/sw.js`의 파일 목록에 새 파일을 추가합니다.
 
 ## 테스트
 
-A*와 Q-learning은 기존 HTML 버전과 계산 결과가 같은지, BFS와 다익스트라는 A*와 비교해 이론대로 동작하는지, 비교용 지도는 의도한 차이를 보여 주는지, 동적 상황과 대형 그리드는 비용과 규칙이 맞는지 확인합니다.
+[Node.js](https://nodejs.org/) 24 이상에서 실행합니다. 계산 결과가 기존 HTML·Python 버전과 같은지, 알고리즘이 이론대로 동작하는지, 비교용 지도가 의도한 차이를 보여 주는지, 오프라인용 파일 목록이 맞는지 확인합니다.
 
 ```
-py -m unittest discover tests
+node --test tests/*.test.mjs
 ```
