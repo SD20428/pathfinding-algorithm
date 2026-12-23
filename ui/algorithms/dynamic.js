@@ -98,10 +98,15 @@ class Traveler {
     this.plan = plan;
     this.goal = grid.goal;
     this.visited = [grid.start];
+    this.heading = grid.heading; // 지도가 바뀌어도 보던 방향은 그대로이므로 되돌아가면 비용이 듭니다.
     this.route = [];   // 앞으로 지나갈 칸
     this.plans = [];   // 화면에 보낼, 시점마다의 계획
     this.cost = 0;
     this.moves = 0;
+    this.turnCost = 0;  // cost 중 방향 전환과 되돌아가기에 든 비용
+    this.turns = 0;
+    this.reversals = 0;
+    this.revisits = 0;  // 이미 지나온 칸에 다시 들어간 횟수
     this.expanded = 0; // Q-learning은 학습한 에피소드 수
     this.times = [];
   }
@@ -111,7 +116,7 @@ class Traveler {
   }
 
   makePlan(grid, step) {
-    const { path, amount, ms } = this.plan(grid.startingFrom(this.visited.at(-1)), this.plans.length);
+    const { path, amount, ms } = this.plan(grid.startingFrom(this.visited.at(-1), this.heading), this.plans.length);
     this.times.push(ms);
     this.expanded += amount;
     this.route = path ? path.slice(1) : [];
@@ -122,7 +127,13 @@ class Traveler {
     let cell = this.visited.at(-1);
     if (this.route.length) {
       const target = this.route.shift();
-      this.cost += grid.moveCost(cell, target);
+      const step = grid.step(cell, target, this.heading);
+      this.cost += step.cost;
+      this.turnCost += step.turnCost;
+      this.turns += step.turned;
+      this.reversals += step.reversed;
+      this.revisits += this.visited.includes(target);
+      this.heading = step.action;
       this.moves++;
       cell = target;
     }
@@ -137,6 +148,10 @@ class Traveler {
         arrived: this.arrived,
         cost: this.cost,
         steps: this.moves,
+        turnCost: this.turnCost,
+        turns: this.turns,
+        reversals: this.reversals,
+        revisits: this.revisits,
         waits: this.visited.length - 1 - this.moves,
         replans: this.plans.length - 1,
         expanded: this.expanded,

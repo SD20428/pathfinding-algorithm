@@ -20,6 +20,7 @@ export function showMetrics(column, metrics) {
   setText(column + 'Exists', metrics ? '예' : '아니오');
   setText(column + 'Steps', metrics?.steps ?? '-');
   setText(column + 'Cost', metrics?.cost.toFixed(2) ?? '-');
+  setText(column + 'Turns', metrics?.turns ?? '-');
   setText(column + 'Crowd', metrics?.crowd ?? '-');
   setText(column + 'Slope', metrics?.slope ?? '-');
   setText(column + 'Pref', metrics?.preferred ?? '-');

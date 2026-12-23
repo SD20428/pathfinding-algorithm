@@ -10,7 +10,8 @@ import { histogram, percentile, ratioInterval, roundTo, shareInterval, signTest,
 const REPEATS = 3; // 지도마다 시간을 재는 횟수 (중앙값을 사용)
 export const METHODS = { b: 'BFS', d: '다익스트라', a: 'A*' };
 export const COLUMNS = ['시드', '직선거리', '건물 비율', '혼잡 비율', '경사 비율', '선호 비율',
-  ...Object.values(METHODS).flatMap(name => ['비용', '이동 횟수', '확장', 'ms'].map(item => `${name} ${item}`))];
+  ...Object.values(METHODS).flatMap(name => ['비용', '이동 횟수', '확장', 'ms'].map(item => `${name} ${item}`)),
+  ...Object.values(METHODS).map(name => `${name} 방향 전환`)];
 
 // 시드 하나를 실행한 CSV 한 줄. 시드는 1부터 세며, 화면의 '지도 번호'와 같습니다.
 export function runSeed(size, seed) {
@@ -21,11 +22,13 @@ export function runSeed(size, seed) {
   for (const kind of [WALL, CROWD, SLOPE, PREFERRED]) {
     row.push(roundTo(grid.cells.filter(cell => cell === kind).length / size ** 2, 4));
   }
+  const allTurns = [];
   for (const { path, expanded, time } of Object.values(outcome)) {
-    const { cost, steps } = grid.summarizePath(path);
+    const { cost, steps, turns } = grid.summarizePath(path);
     row.push(roundTo(cost, 4), steps, expanded, roundTo(time, 4));
+    allTurns.push(turns);
   }
-  return row.join(',');
+  return [...row, ...allTurns].join(',');
 }
 
 // CSV의 줄(제목 제외)을 시드 순서의 { 열 이름: 숫자 } 목록으로 바꿉니다.

@@ -97,7 +97,7 @@ export function drawHistogram(box, { title, description, xName, histogram, marke
 }
 
 // points: [{ label, count, mean, low, high }], reference: 차이가 없음을 뜻하는 값
-export function drawIntervals(box, { title, description, xName, points, reference, format }) {
+export function drawIntervals(box, { title, description, xName, points, reference, format, unit = '' }) {
   const { width, add, addTarget } = makeFrame(box, title, description);
   const lowest = Math.min(reference, ...points.map(p => p.low));
   const highest = Math.max(reference, ...points.map(p => p.high));
@@ -121,7 +121,7 @@ export function drawIntervals(box, { title, description, xName, points, referenc
     for (const end of [point.low, point.high]) add('line', { x1: x(i) - 5, x2: x(i) + 5, y1: y(end), y2: y(end), stroke: COLOR, 'stroke-width': 2 });
     add('circle', { cx: x(i), cy: y(point.mean), r: 4.5, fill: COLOR, stroke: 'white', 'stroke-width': 2 });
     addTarget(MARGIN.left + slot * i, slot,
-      `${xName} ${point.label}\n평균 ${format(point.mean)}\n95% 구간 ${format(point.low)} ~ ${format(point.high)}\n시드 ${point.count.toLocaleString()}개`);
+      `${xName} ${point.label}\n평균 ${format(point.mean)}\n95% 구간 ${format(point.low)} ~ ${format(point.high)}\n${unit ? `비교 ${point.count.toLocaleString()}${unit}` : `시드 ${point.count.toLocaleString()}개`}`);
   });
 }
 

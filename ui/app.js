@@ -3,7 +3,7 @@
 import { requestAstar, requestBfs, requestDijkstra, requestQLearning, requestRepeat } from './api.js';
 import { drawCity, openCity, setUpCity } from './city.js';
 import { drawAll, drawChart } from './draw.js';
-import { drawDynamic, pauseDynamic, resetDynamic, setUpDynamic } from './dynamic.js';
+import { drawDynamic, drawRepeatChart, pauseDynamic, resetDynamic, setUpDynamic } from './dynamic.js';
 import { drawLarge, setUpLarge } from './large.js';
 import { COMPARISON_MAPS } from './maps.js';
 import { clearResults, showMetrics, showRepeatResult, showStatus, showTrainingStats } from './results.js';
@@ -27,6 +27,8 @@ function readInputs() {
       slope: numberOf('slopeCost'),
       preferred: numberOf('preferredBonus'),
       diagonal: $('diagonal').checked,
+      turn: numberOf('turnCost'),
+      reverse: numberOf('reverseCost'),
     },
     settings: {
       alpha: numberOf('alpha'),
@@ -178,7 +180,7 @@ $('preset').onclick = showExampleMap;
 $('preset2').onclick = () => {
   loadExperimentMap();
   refreshAfterLoad('실험 지도는 윗길(13보·혼잡 5칸), 가운뎃길(21보·경사 5칸), 아랫길(27보·선호 5칸)의 세 경로만 있어, 비용 가중치를 바꾸면 선택 경로가 실제로 바뀝니다.');
-  showStatus('실험 지도: 윗길 13보(혼잡 5칸), 가운뎃길 21보(경사 5칸), 아랫길 27보(선호 5칸). 예상 비용은 13+5×혼잡, 21+5×경사, 27-5×선호감소입니다.');
+  showStatus('실험 지도: 윗길 13보(혼잡 5칸), 가운뎃길 21보(경사 5칸), 아랫길 27보(선호 5칸). 예상 비용은 13+5×혼잡, 21+5×경사+2×전환, 27-5×선호감소+2×전환입니다.');
 };
 
 for (const map of COMPARISON_MAPS) {
@@ -307,6 +309,8 @@ bindSlider('baseCost', 'vBase', decimals(1));
 bindSlider('crowdCost', 'vCrowd', decimals(1));
 bindSlider('slopeCost', 'vSlope', decimals(1));
 bindSlider('preferredBonus', 'vPreferred', value => (value * 100).toFixed(0) + '%');
+bindSlider('turnCost', 'vTurn', decimals(1));
+bindSlider('reverseCost', 'vReverse', decimals(1));
 bindSlider('alpha', 'vAlpha', decimals(2));
 bindSlider('gamma', 'vGamma', decimals(2));
 bindSlider('epsilon', 'vEpsilon', decimals(2));
@@ -319,7 +323,10 @@ let mode = 'static';
 
 function redraw() {
   if (mode === 'static') drawAll();
-  if (mode === 'dynamic') drawDynamic();
+  if (mode === 'dynamic') {
+    drawDynamic();
+    drawRepeatChart();
+  }
   if (mode === 'large') {
     drawLarge();
     drawCity();

@@ -13,6 +13,7 @@ const CONDITIONS = {
   crowd: { label: '혼잡 추가 비용', group: 'costs', values: [0, 1, 2, 3, 4, 6, 8, 10, 12], format: asNumber },
   slope: { label: '경사 추가 비용', group: 'costs', values: [0, 1, 2, 3, 4, 6, 8, 10, 12], format: asNumber },
   preferred: { label: '선호 구역 비용 감소', group: 'costs', values: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], format: asPercent },
+  turn: { label: '방향 전환 비용', group: 'costs', values: [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6], format: asNumber },
   gamma: { label: '할인율 γ', group: 'settings', values: [0.5, 0.6, 0.7, 0.8, 0.85, 0.92, 0.95, 0.99, 1], format: asNumber },
   episodes: { label: '학습 에피소드', group: 'settings', values: [100, 500, 1000, 2000, 5000, 10000], format: asNumber, even: true },
   epsilon: { label: '초기 탐험률 ε', group: 'settings', values: [0.05, 0.2, 0.4, 0.6, 0.8, 1], format: asNumber },

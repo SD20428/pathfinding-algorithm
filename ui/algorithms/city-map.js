@@ -2,11 +2,10 @@
 // 원래 지도처럼 건물 블록 사이로 도로가 이어지고, 그 위에 혼잡·경사·선호 구역이 띠 모양으로 놓입니다.
 // 건물 배치, 구역의 양과 위치, 출발지와 목적지는 모두 시드로 정해지므로 시드가 같으면 같은 지도입니다.
 
-import { CROWD, GridMap, NORMAL, PREFERRED, SLOPE, WALL } from './grid-map.js';
+import { CROWD, DEFAULT_COSTS, GridMap, NORMAL, PREFERRED, SLOPE, WALL } from './grid-map.js';
 import { MapRandom } from './map-random.js';
 
 export const KIND = '복합 도심';
-const COSTS = { base: 1, crowd: 5, slope: 3, preferred: 0.4, diagonal: false };
 
 const EMPTY_LOT_RATE = 0.4; // 건물이 없는 블록의 비율 (건물 칸이 원래 지도처럼 약 19%가 되는 값)
 // 원래 지도 전체 칸에서 각 구역이 차지하는 비율. 지도마다 0.5~1.5배로 달라집니다.
@@ -75,12 +74,12 @@ function chooseTrip(seed) {
   }
 }
 
-export function randomCity(size, seed) {
+export function randomCity(size, seed, costs = DEFAULT_COSTS) {
   const rng = new MapRandom(`${KIND}/${size}/${seed}`);
   const cells = Array.from({ length: size }, () => Array(size).fill(NORMAL));
   placeBuildings(cells, rng);
   for (const [kind, rate] of ZONE_RATES) placeZone(cells, kind, Math.floor(size * size * rate * rng.uniform(0.5, 1.5)), rng);
   const [start, goal] = chooseTrip(seed).map(([row, col]) => nearestRoad(cells, Math.floor(row * size), Math.floor(col * size)));
   for (const [row, col] of [start, goal]) cells[row][col] = NORMAL;
-  return new GridMap(cells, start, goal, COSTS);
+  return new GridMap(cells, start, goal, costs);
 }

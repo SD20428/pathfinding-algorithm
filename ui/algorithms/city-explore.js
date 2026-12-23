@@ -8,7 +8,7 @@ import { correlation, histogram, meanInterval, percentile, ratioInterval, roundT
 export const COUNT = '시드 수'; // y축에만 있는 항목
 const MAX_POINTS = 10_000;      // 그래프에 찍는 점의 최대 개수 (통계는 항상 모든 시드로 계산)
 const GROUPS = 10;
-const ITEMS = { 비용: '비용', '이동 횟수': '이동 횟수', 확장: '확장한 칸 수', ms: '시간(ms)' };
+const ITEMS = { 비용: '비용', '이동 횟수': '이동 횟수', 확장: '확장한 칸 수', ms: '시간(ms)', '방향 전환': '방향 전환 횟수' };
 
 // 축으로 고를 수 있는 항목. kind는 표시 방법, columns는 계산에 쓰는 CSV의 열입니다.
 function makeVariables() {
@@ -19,7 +19,7 @@ function makeVariables() {
   result['시드 번호'] = { group: '지도', kind: 'integer', columns: ['시드'] };
   for (const name of Object.values(METHODS)) {
     for (const [item, label] of Object.entries(ITEMS)) {
-      const kind = item === '이동 횟수' || item === '확장' ? 'integer' : 'number';
+      const kind = ['이동 횟수', '확장', '방향 전환'].includes(item) ? 'integer' : 'number';
       result[`${name} ${label}`] = { group: name, kind, columns: [`${name} ${item}`] };
     }
   }

@@ -78,6 +78,18 @@ export function signTest(wins, losses) {
   return Math.min(1, 2 * total);
 }
 
+// 여러 번 검정할 때 우연히 차이가 나올 가능성을 줄이도록 p값을 보정합니다. (Holm 방법)
+export function holm(ps) {
+  const order = ps.map((_, i) => i).sort((a, b) => ps[a] - ps[b]);
+  const adjusted = [];
+  let highest = 0;
+  order.forEach((i, rank) => {
+    highest = Math.max(highest, Math.min(1, ps[i] * (ps.length - rank)));
+    adjusted[i] = highest;
+  });
+  return adjusted;
+}
+
 // 피어슨 상관계수 r과 95% 신뢰구간 (피셔 변환). 한쪽 값이 모두 같으면 계산할 수 없습니다.
 export function correlation(xs, ys) {
   const n = xs.length;

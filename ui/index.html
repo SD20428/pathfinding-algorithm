@@ -88,6 +88,15 @@
         <div class="row"><label for="preferredBonus">선호 구역 비용 감소</label><span class="value" id="vPreferred"></span></div>
         <input id="preferredBonus" type="range" min="0" max="0.8" step="0.05" value="0.4">
       </div>
+      <div>
+        <div class="row"><label for="turnCost">방향 전환 비용 (90°)</label><span class="value" id="vTurn"></span></div>
+        <input id="turnCost" type="range" min="0" max="6" step="0.5" value="1">
+      </div>
+      <div>
+        <div class="row"><label for="reverseCost">되돌아가기 비용 (180°)</label><span class="value" id="vReverse"></span></div>
+        <input id="reverseCost" type="range" min="0" max="12" step="0.5" value="2">
+      </div>
+      <p class="small" style="margin:0">방향을 바꾸는 이동에 더하는 비용입니다. 45°는 90°의 절반, 135°는 1.5배이고 첫 이동에는 붙지 않습니다. 둘 다 0이면 칸의 비용만 계산합니다.</p>
       <label class="small"><input id="diagonal" type="checkbox"> 대각선 이동 허용</label>
     </div>
   </section>
@@ -197,6 +206,7 @@
           <tr><td>경로 존재</td><td id="bExists">-</td><td id="dExists">-</td><td id="aExists">-</td><td id="qExists">-</td></tr>
           <tr><td>이동 횟수</td><td id="bSteps">-</td><td id="dSteps">-</td><td id="aSteps">-</td><td id="qSteps">-</td></tr>
           <tr><td>누적 비용</td><td id="bCost">-</td><td id="dCost">-</td><td id="aCost">-</td><td id="qCost">-</td></tr>
+          <tr><td>방향 전환</td><td id="bTurns">-</td><td id="dTurns">-</td><td id="aTurns">-</td><td id="qTurns">-</td></tr>
           <tr><td>혼잡 통과</td><td id="bCrowd">-</td><td id="dCrowd">-</td><td id="aCrowd">-</td><td id="qCrowd">-</td></tr>
           <tr><td>경사 통과</td><td id="bSlope">-</td><td id="dSlope">-</td><td id="aSlope">-</td><td id="qSlope">-</td></tr>
           <tr><td>선호 통과</td><td id="bPref">-</td><td id="dPref">-</td><td id="aPref">-</td><td id="qPref">-</td></tr>
@@ -219,9 +229,13 @@
       <details class="settings">
         <summary>해석 안내</summary>
         <p class="small">
-          BFS는 칸의 비용을 보지 않고 <b>이동 횟수가 가장 적은 경로</b>를 찾습니다. 다익스트라와 A*는 모두
+          BFS는 칸의 비용과 방향 전환을 보지 않고 <b>이동 횟수가 가장 적은 경로</b>를 찾습니다. 다익스트라와 A*는 모두
           <b>누적 비용이 최소인 경로</b>를 찾지만, A*는 목적지까지 남은 비용을 추정해 보통 더 적은 칸을 확인합니다.
           최소비용 경로가 여러 개면 두 경로의 모양은 다를 수 있습니다.
+        </p>
+        <p class="small">
+          방향 전환 비용이 있으면 같은 칸이라도 <b>어느 방향에서 들어왔는지</b>에 따라 남은 비용이 달라집니다. 그래서 다익스트라, A*, Q-learning은
+          (칸, 방향)을 하나의 상태로 다루고, 이때 확장한 칸 수는 상태의 수를 뜻하므로 전체 칸 수보다 클 수 있습니다.
         </p>
         <p class="small">
           A*는 지도와 비용을 모두 알고 <b>누적 비용의 합</b>을 최소화합니다. Q-learning은 경험만으로
@@ -258,6 +272,7 @@
             <option value="crowd">혼잡 추가 비용</option>
             <option value="slope">경사 추가 비용</option>
             <option value="preferred">선호 구역 비용 감소</option>
+            <option value="turn">방향 전환 비용</option>
           </optgroup>
         </select>
       </label>
@@ -295,15 +310,23 @@
   <!-- 동적 상황: 반복 비교 -->
   <section class="panel wide" id="dynamicRepeat" data-mode="dynamic">
     <h2>여러 변화로 반복 비교</h2>
-    <p class="small">한 번의 결과는 우연일 수 있습니다. 같은 지도에서 변화 번호를 바꿔 가며 여러 번 실행해 평균을 비교하세요. 비용과 시간은 도착한 경우만 평균을 냅니다.</p>
+    <p class="small">한 번의 결과는 우연일 수 있습니다. 같은 지도에서 변화 번호를 바꿔 가며 여러 번 실행해 평균과 95% 신뢰구간을 비교하세요. 도착한 경우만 계산하며, 방법끼리의 차이는 같은 변화를 겪은 결과를 짝지어 구합니다.</p>
     <div class="sweep-controls">
-      <label>반복 횟수<input id="repeatCount" type="number" min="2" max="30" value="10"></label>
+      <label>반복 횟수<input id="repeatCount" type="number" min="2" max="1000" value="100"></label>
       <button class="primary" id="runDynamicRepeat">반복 비교 시작</button>
       <button class="warn" id="stopDynamicRepeat" disabled>중지</button>
       <button class="secondary hidden" id="saveDynamic">결과 저장 (CSV)</button>
     </div>
     <div id="repeatStatus" class="status" style="margin-top:10px"></div>
     <div class="table-scroll"><table class="compare" id="repeatTable"></table></div>
+    <div id="repeatAnalysis" class="hidden">
+      <h3>A*와의 차이</h3>
+      <div class="sweep-controls"><label>비교할 값<select id="repeatMeasure"></select></label></div>
+      <div id="repeatChart"></div>
+      <div class="table-scroll"><table class="compare" id="repeatCompare"></table></div>
+      <p class="small">차이는 (그 방법 − A*)이므로 0보다 크면 A*의 값이 더 작습니다. p값은 부호검정 결과를 Holm 방법으로 보정한 값입니다.
+        반복이 많으면 작은 차이도 p값이 작아지므로 차이의 크기와 신뢰구간을 먼저 보세요. 결론은 지금 고른 지도와 설정에 한정됩니다.</p>
+    </div>
   </section>
 
   <!-- 대형 그리드 -->
@@ -332,7 +355,7 @@
     <div id="largeViews" class="large-views"></div>
     <p class="small">
       <b>A*(기본 추정)</b>은 남은 칸이 모두 선호 구역이라고 가정하고, <b>A*(맞춤 추정)</b>은 그 지도에 실제로 있는 가장 싼 칸을 기준으로 추정합니다.
-      추정이 실제 비용에 가까울수록 확인하는 칸이 줄어듭니다. 이 화면의 비용은 기본 1, 혼잡 +5, 경사 +3, 선호 40% 감소로 고정되어 있습니다.
+      추정이 실제 비용에 가까울수록 확인하는 칸이 줄어듭니다. 이 화면의 비용은 기본 1, 혼잡 +5, 경사 +3, 선호 40% 감소, 방향 전환 +1(90°), 되돌아가기 +2로 고정되어 있습니다. 방향 전환 비용 때문에 다익스트라와 A*는 같은 칸을 들어온 방향마다 따로 확인합니다.
     </p>
   </section>
 

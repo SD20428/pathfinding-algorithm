@@ -44,9 +44,10 @@ function makeViews() {
     const heading = document.createElement('h3');
     heading.textContent = name;
     const note = document.createElement('p');
-    const { expanded, cost, time } = data.results[key];
+    const { trace, turns, cost, time } = data.results[key];
+    const checked = new Set(trace).size; // 같은 칸을 다른 방향으로 다시 확인해도 한 칸으로 셉니다.
     const open = data.cells.filter(kind => kind !== 1).length;
-    note.textContent = `확인한 칸 ${expanded.toLocaleString()}개 (${(expanded / open * 100).toFixed(0)}%) · 비용 ${cost.toFixed(1)} · ${formatMs(time)} ms`;
+    note.textContent = `확인한 칸 ${checked.toLocaleString()}개 (${(checked / open * 100).toFixed(0)}%) · 비용 ${cost.toFixed(1)} · 전환 ${turns}회 · ${formatMs(time)} ms`;
     canvas.setAttribute('aria-label', `${name}: ${note.textContent}`);
     box.append(heading, canvas, note);
     views[key] = { ctx: canvas.getContext('2d'), color, drawn: 0, finished: false };

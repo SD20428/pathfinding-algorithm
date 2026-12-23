@@ -5,12 +5,10 @@ import * as astar from './astar.js';
 import * as bfs from './bfs.js';
 import * as cityMap from './city-map.js';
 import * as dijkstra from './dijkstra.js';
-import { CROWD, GridMap, NORMAL, PREFERRED, SLOPE, WALL } from './grid-map.js';
+import { CROWD, DEFAULT_COSTS, GridMap, NORMAL, PREFERRED, SLOPE, WALL } from './grid-map.js';
 import { InputError } from './input-error.js';
 import { MapRandom } from './map-random.js';
 import { measureTime } from './search-runner.js';
-
-const COSTS = { base: 1, crowd: 5, slope: 3, preferred: 0.4, diagonal: false };
 
 // 지도의 종류: [장애물 비율, 장애물이 아닌 칸에 고르게 섞는 구역]
 export const MAP_KINDS = {
@@ -25,11 +23,11 @@ const REPEATS = 5; // 같은 지도에서 시간을 재는 횟수 (중앙값을 
 // 왼쪽에서 출발해 오른쪽에 도착하는 무작위 지도. 길이 없으면 다시 만듭니다.
 // 출발지와 목적지의 상대 위치는 seed로만 정합니다. 따라서 seed가 같으면 두 지점의 거리가
 // 지도 크기에 비례하고, 크기별 비교에 위치 차이가 섞이지 않습니다.
-export function randomMap(kind, size, seed) {
+export function randomMap(kind, size, seed, costs = DEFAULT_COSTS) {
   if (!(kind in MAP_KINDS || kind === cityMap.KIND) || !(size >= MIN_SIZE && size <= MAX_SIZE)) {
     throw new InputError(`지도 종류를 확인하고 크기를 ${MIN_SIZE}~${MAX_SIZE}로 정하세요.`);
   }
-  if (kind === cityMap.KIND) return cityMap.randomCity(size, seed);
+  if (kind === cityMap.KIND) return cityMap.randomCity(size, seed, costs);
   const [wallRate, zones] = MAP_KINDS[kind];
   const rng = new MapRandom(`${kind}/${size}/${seed}`);
   const places = new MapRandom(`위치/${seed}`);
@@ -39,7 +37,7 @@ export function randomMap(kind, size, seed) {
     const cells = Array.from({ length: size }, () =>
       Array.from({ length: size }, () => (rng.random() < wallRate ? WALL : rng.choice(zones))));
     for (const [row, col] of [start, goal]) cells[row][col] = NORMAL;
-    const grid = new GridMap(cells, start, goal, COSTS);
+    const grid = new GridMap(cells, start, goal, costs);
     if (bfs.findPath(grid).path) return grid;
   }
 }

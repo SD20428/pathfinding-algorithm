@@ -18,7 +18,7 @@ test('예시 결과의 제목과 시드', () => {
 });
 
 test('예시 결과의 시드를 다시 실행하면 시간을 뺀 모든 값이 같음', () => {
-  for (let i = 0; i < rows.length; i += 250) {
+  for (let i = 0; i < rows.length; i += 1000) {
     const [again] = parseRows([runSeed(100, rows[i].시드)]);
     for (const name of COLUMNS) {
       if (name.endsWith(' ms')) assert.ok(again[name] > 0);

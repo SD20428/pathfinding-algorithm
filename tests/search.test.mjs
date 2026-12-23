@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import * as astar from '../ui/algorithms/astar.js';
 import * as bfs from '../ui/algorithms/bfs.js';
 import * as dijkstra from '../ui/algorithms/dijkstra.js';
-import { GridMap } from '../ui/algorithms/grid-map.js';
+import { DEFAULT_COSTS, GridMap } from '../ui/algorithms/grid-map.js';
 import { InputError } from '../ui/algorithms/input-error.js';
 import * as largeGrid from '../ui/algorithms/large-grid.js';
-import { MAPS, assertSame, readJson, toGrid } from './helpers.mjs';
+import { COSTS, MAPS, assertSame, readJson, toGrid } from './helpers.mjs';
 
 const python = readJson('expected-python.json');
 
@@ -37,15 +37,15 @@ test('무작위 지도: 파이썬 버전과 같은 경로, 그리고 이론과 �
   assert.ok(solved > 20);
 });
 
-test('비교용 지도가 의도한 차이를 보여 줌', () => {
-  const [openB, openD, openA] = solve(toGrid(MAPS.open));
+for (const costs of [COSTS, DEFAULT_COSTS]) test(`비교용 지도가 의도한 차이를 보여 줌 (전환 비용 ${costs.turn ?? 0})`, () => {
+  const [openB, openD, openA] = solve(toGrid(MAPS.open, costs));
   assert.equal(openB.cost, openA.cost);
   assert.ok(openA.expanded < openD.expanded / 2);
-  const [costB, , costA] = solve(toGrid(MAPS.cost));
+  const [costB, , costA] = solve(toGrid(MAPS.cost, costs));
   assert.ok(costB.steps < costA.steps && costB.cost > costA.cost * 1.5);
-  const [, trapD, trapA] = solve(toGrid(MAPS.trap));
+  const [, trapD, trapA] = solve(toGrid(MAPS.trap, costs));
   assert.ok(trapA.expanded < trapD.expanded && trapA.expanded > trapD.expanded * 0.8);
-  const [mazeB, mazeD, mazeA] = solve(toGrid(MAPS.maze));
+  const [mazeB, mazeD, mazeA] = solve(toGrid(MAPS.maze, costs));
   assert.ok(mazeB.steps === mazeD.steps && mazeB.steps === mazeA.steps);
 });
 
@@ -64,7 +64,7 @@ test('대형 그리드: 방법끼리 결과가 맞고 시간이 0보다 큼', ()
     assertSame(results.d.cost, results.f.cost);
     assert.ok(results.f.expanded <= results.a.expanded && results.a.expanded <= results.d.expanded);
     for (const { path, trace, expanded, time } of Object.values(results)) {
-      assert.equal(new Set(trace).size, expanded);
+      assert.equal(trace.length, expanded); // 전환 비용이 있으면 같은 칸을 다른 방향으로 다시 확인할 수 있습니다.
       assert.deepEqual([path[0], path.at(-1)], [start, goal]);
       assert.ok(time > 0);
     }

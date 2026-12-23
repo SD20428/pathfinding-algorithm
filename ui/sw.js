@@ -10,6 +10,7 @@ const FILES = [
   'algorithms/city-explore.js',
   'algorithms/city-map.js',
   'algorithms/dijkstra.js',
+  'algorithms/dynamic-stats.js',
   'algorithms/dynamic.js',
   'algorithms/grid-map.js',
   'algorithms/handlers.js',
