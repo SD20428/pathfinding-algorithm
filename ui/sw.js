@@ -33,6 +33,7 @@ const FILES = [
   'icons/icon-512.png',
   'index.html',
   'install.js',
+  'item-chart.js',
   'large.js',
   'line-chart.js',
   'manifest.webmanifest',

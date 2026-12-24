@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { COLUMNS, analyze, parseRows, runSeed } from '../ui/algorithms/city-experiment.js';
-import { COUNT, VARIABLES, explore } from '../ui/algorithms/city-explore.js';
+import { COUNT, VARIABLES, explore, listItems } from '../ui/algorithms/city-explore.js';
 import { sha512 } from '../ui/algorithms/map-random.js';
+import { niceTicks } from '../ui/stat-chart.js';
 import { erfc, signTest } from '../ui/algorithms/stats.js';
 import { assertSame, readJson, readText } from './helpers.mjs';
 
@@ -48,6 +49,23 @@ test('모든 축을 고를 수 있고, 결과가 없어도 오류가 나지 않�
   assert.throws(() => explore(rows, 100, COUNT, '직선거리'));
   assert.equal(explore([], 50, '직선거리', COUNT).count, 0);
   assert.equal(analyze([], 50).count, 0);
+});
+
+test('그래프에 그릴 값: 묶지 않고 모든 시드를 하나씩, x가 작은 순서로', () => {
+  const byName = new Map(rows.map(row => [row.시드, row]));
+  const items = listItems(rows, '직선거리', 'A* 비용');
+  assert.equal(new Set(items.seed).size, rows.length);
+  items.seed.forEach((seed, i) => {
+    const row = byName.get(seed);
+    assert.ok(items.x[i] === row.직선거리 && items.y[i] === row['A* 비용'] && (i === 0 || items.x[i - 1] < items.x[i] || (items.x[i - 1] === items.x[i] && items.seed[i - 1] < seed)));
+  });
+  for (const name of Object.keys(VARIABLES)) {
+    const { x, y } = listItems(rows, name, COUNT);
+    assert.equal(new Set(x).size, x.length, name);
+    assert.equal(y.reduce((a, b) => a + b), rows.length, name);
+  }
+  assert.equal(listItems([], '직선거리', COUNT).x.length, 0);
+  assert.equal(niceTicks(1, 1 + 2 ** -52).length, 1); // 범위가 아주 좁아도 끝나야 합니다.
 });
 
 test('SHA-512', () => {

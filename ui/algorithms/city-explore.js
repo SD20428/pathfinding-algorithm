@@ -117,3 +117,22 @@ export function explore(rows, size, x, y) {
   };
   return result;
 }
+
+// 그래프에 하나씩 그릴 값. 묶거나 골라내지 않고 모든 시드를 x가 작은 순서로 돌려줍니다.
+// x가 같으면 시드 번호 순서입니다. y 순서로 놓으면 실제로는 없는 톱니 모양이 생깁니다.
+// y축이 '시드 수'이면 x축의 서로 다른 값마다 그 값이 나온 시드의 수를 셉니다.
+export function listItems(rows, x, y) {
+  // 나눗셈의 오차 때문에 같은 배율이 다른 값으로 세어지지 않게 합니다.
+  const cleanValues = name => valuesOf(rows, name).map(value => Number(value.toPrecision(12)));
+  const xs = cleanValues(x);
+  if (y === COUNT) {
+    const counts = new Map();
+    for (const value of xs) counts.set(value, (counts.get(value) ?? 0) + 1);
+    const values = Float64Array.from(counts.keys()).sort();
+    return { x: values, y: values.map(value => counts.get(value)) };
+  }
+  const ys = cleanValues(y);
+  const order = rows.map((_, i) => i).sort((a, b) => xs[a] - xs[b] || rows[a].시드 - rows[b].시드);
+  const pick = values => Float64Array.from(order, i => values[i]);
+  return { x: pick(xs), y: pick(ys), seed: pick(rows.map(row => row.시드)) };
+}
