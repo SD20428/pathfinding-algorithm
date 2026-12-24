@@ -2,12 +2,44 @@
 // 통계 계산은 algorithms/city-explore.js가 합니다.
 
 import { requestCityExplore } from './api.js';
+import { drawBars, drawBoxes, drawHeatmap, drawMeanLine } from './relation-chart.js';
 import { drawHistogram, drawScatter } from './stat-chart.js';
 import { fillTable } from './tools.js';
 
 const $ = id => document.getElementById(id);
 const COUNT = '시드 수';
 const chosen = { x: '직선거리', y: '시간 배율: 다익스트라 ÷ A*' }; // 처음에 보여 줄 축
+
+// 두 값의 관계를 볼 때 고를 수 있는 그래프
+const RELATION_CHARTS = {
+  scatter: {
+    label: '산점도', draw: drawScatter, sampled: true,
+    note: '파란 점은 시드 하나, 검은 점과 선은 x축이 비슷한 시드 묶음의 평균과 95% 신뢰구간입니다. 축에서는 양 끝 0.5%의 값을 뺐습니다. 점을 클릭하면 아래 ‘시드 하나를 지도로 보기’에 번호가 들어갑니다.',
+  },
+  bar: {
+    label: '막대그래프 (구간별 평균)', draw: drawBars,
+    note: '막대는 x축이 비슷한 시드 묶음의 평균, 검은 세로선은 95% 신뢰구간입니다. 세로축은 0에서 시작합니다.',
+  },
+  line: {
+    label: '꺾은선그래프 (구간별 평균)', draw: drawMeanLine,
+    note: '점은 x축이 비슷한 시드 묶음의 평균, 옅은 띠는 95% 신뢰구간입니다. 세로축이 0에서 시작하지 않아 변화가 크게 보일 수 있습니다.',
+  },
+  box: {
+    label: '상자그림 (구간별 분포)', draw: drawBoxes,
+    note: '상자는 시드 묶음의 가운데 50%, 상자 안의 검은 선은 중앙값, 세로선은 가운데 90%(5~95%)입니다.',
+  },
+  heatmap: {
+    label: '히트맵 (시드가 몰린 곳)', draw: drawHeatmap,
+    note: '색이 진할수록 시드가 많이 몰린 칸입니다. 축에서는 양 끝 0.5%의 값을 뺐습니다.',
+  },
+};
+// y축이 ‘시드 수’일 때 고를 수 있는 그래프
+const DISTRIBUTION_CHARTS = {
+  bar: { label: '막대그래프 (히스토그램)', shape: 'bar', name: '분포', note: '세로축은 시드 수입니다.' },
+  line: { label: '꺾은선그래프', shape: 'line', name: '분포', note: '세로축은 구간마다 센 시드 수입니다.' },
+  cumulative: { label: '누적 비율 그래프', shape: 'cumulative', name: '누적 비율', note: '세로축은 x축 값이 그보다 작은 시드의 비율입니다.' },
+};
+const chosenChart = { relation: 'scatter', distribution: 'bar' };
 
 let result = null;
 let requestNumber = 0;
@@ -34,6 +66,14 @@ function fillAxis(select, value, withCount) {
   if (withCount) options.unshift(new Option(`${COUNT} (x축 값의 분포)`, COUNT));
   select.replaceChildren(...options);
   select.value = value;
+}
+
+// 축에 따라 고를 수 있는 그래프가 다르고, 고른 종류는 따로 기억합니다.
+function fillChartTypes() {
+  const mode = result.distribution ? 'distribution' : 'relation';
+  const charts = result.distribution ? DISTRIBUTION_CHARTS : RELATION_CHARTS;
+  $('cityChartType').replaceChildren(...Object.entries(charts).map(([key, { label }]) => new Option(label, key)));
+  $('cityChartType').value = chosenChart[mode];
 }
 
 // ---------- 결과 해석 ----------
@@ -79,17 +119,20 @@ export function drawExplore() {
   const { x, y, relation, distribution, count } = result;
   if (distribution) {
     const format = formatOf(x);
+    const { shape, name, note } = DISTRIBUTION_CHARTS[chosenChart.distribution];
     drawHistogram(box, {
-      title: `${x}의 분포`, xName: x, histogram: distribution.histogram, format,
+      title: `${x}의 ${name}`, xName: x, histogram: distribution.histogram, format, shape,
       marker: { value: distribution.median, label: `중앙값 ${format(distribution.median)}` },
-      description: `세로축은 시드 수입니다. 모두 ${count.toLocaleString()}개이며, 양 끝 막대에는 범위를 벗어난 값도 들어 있습니다.`,
+      description: `${note} 모두 ${count.toLocaleString()}개이며, 양 끝 구간에는 범위를 벗어난 값도 들어 있습니다.`,
     });
     return;
   }
-  const sampled = relation.points.length < count ? ` 점은 ${relation.points.length.toLocaleString()}개만 골라 그렸고 평균과 상관계수는 모든 시드로 계산했습니다.` : '';
-  drawScatter(box, {
-    title: `${x}에 따른 ${y}`, xName: x, yName: y, formatX: formatOf(x), formatY: formatOf(y), ...relation,
-    description: `파란 점은 시드 하나, 검은 점과 선은 x축이 비슷한 시드 묶음의 평균과 95% 신뢰구간입니다. 축에서는 양 끝 0.5%의 값을 뺐습니다. 점을 클릭하면 아래 ‘시드 하나를 지도로 보기’에 번호가 들어갑니다.${sampled}`,
+  const { draw, note, sampled } = RELATION_CHARTS[chosenChart.relation];
+  const sampleNote = sampled && relation.points.length < count ? ` 점은 ${relation.points.length.toLocaleString()}개만 골라 그렸고 평균과 상관계수는 모든 시드로 계산했습니다.` : '';
+  draw(box, {
+    title: `${x}에 따른 ${y}`, xName: x, yName: y, formatX: formatOf(x), formatY: formatOf(y),
+    ...relation, boxes: result.boxes, heatmap: result.heatmap,
+    description: note + sampleNote,
     onPick: seed => {
       $('citySeed').value = seed;
       showStatus(`시드 ${seed}번을 골랐습니다. 아래의 ‘탐색 범위 보기’를 누르면 지도를 볼 수 있습니다.`, 'ok');
@@ -107,6 +150,7 @@ function show() {
   fillAxis($('cityY'), result.y, true);
   const { relation, distribution } = result;
   if (!relation && !distribution) return;
+  fillChartTypes();
   drawExplore();
   $('cityExploreFindings').replaceChildren(...(relation ? relationFindings(relation) : distributionFindings(distribution)).map(text => {
     const item = document.createElement('li');
@@ -147,4 +191,8 @@ export function setUpExplore(getSize) {
       loadExplore(getSize());
     };
   }
+  $('cityChartType').onchange = () => {
+    chosenChart[result.distribution ? 'distribution' : 'relation'] = $('cityChartType').value;
+    drawExplore();
+  };
 }

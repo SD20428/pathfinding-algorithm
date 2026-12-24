@@ -60,6 +60,7 @@ node experiments/run.mjs exp4
 - 100×100은 미리 실행한 5만 시드의 예시 결과(`ui/data/city_100.csv`)를 먼저 보여 줍니다. 예시의 시간은 다른 컴퓨터의 Node.js로 잰 값이므로 직접 실행한 결과와 섞지 않습니다.
 - 시드가 같으면 같은 지도이므로, 화면에서 시드 번호를 넣어 그 지도의 탐색 과정을 다시 볼 수 있습니다.
 - x축과 y축을 직접 골라 두 값의 관계(산점도, 구간별 평균과 95% 신뢰구간, 상관계수)를 볼 수 있습니다. y축에 ‘시드 수’를 고르면 x축 값의 분포가 나옵니다. 점을 클릭하면 그 시드의 번호가 지도 보기 칸에 들어갑니다.
+- ‘그래프 종류’에서 산점도, 막대그래프, 꺾은선그래프, 상자그림, 히트맵을 고를 수 있습니다. y축이 ‘시드 수’이면 막대그래프(히스토그램), 꺾은선그래프, 누적 비율 그래프 중에서 고릅니다.
 - 지도마다 세 방법을 모두 실행해 짝지어 비교합니다. 배율은 기하평균과 95% 신뢰구간, 이긴 비율은 윌슨 신뢰구간과 부호검정으로 나타냅니다.
 - 시드가 많으면 작은 차이도 p값이 아주 작아지므로, p값보다 배율의 크기와 신뢰구간을 먼저 보세요.
 
@@ -76,7 +77,7 @@ node experiments/run.mjs exp4
 - `ui/sw.js`, `ui/install.js`, `ui/manifest.webmanifest`: 오프라인 사용과 앱 설치
 - `ui/index.html`, `ui/style.css`: 화면 구성과 모양
 - `ui/app.js`(상황 선택·버튼·편집), `dynamic.js`(동적 상황), `large.js`(대형 그리드), `sweep.js`(조건 변화 그래프), `city.js`(복합 도심 통계), `explore.js`(축을 골라 분석)
-- `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간·산점도 그래프), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행)
+- `ui/state.js`(지도), `maps.js`(비교용 지도), `draw.js`(그리기), `line-chart.js`(꺾은선 그래프), `stat-chart.js`(분포·신뢰구간·산점도 그래프), `relation-chart.js`(막대·꺾은선·상자그림·히트맵), `results.js`(결과 표), `tools.js`(표·CSV·반복 실행)
 - `experiments/run.mjs`: `experiments/results`의 CSV를 만드는 실험
 - `tests/expected.json`, `tests/expected-python.json`: 이전 HTML·Python 버전의 계산 결과. (복합 도심 통계는 새 5만 시드를 Python 버전의 통계 코드에 넣어 다시 구한 값) 새 코드와 대조하는 정답입니다.
 - `server.py`, `start.bat`: 내 컴퓨터에서 `ui` 폴더를 여는 서버

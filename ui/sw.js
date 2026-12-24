@@ -37,6 +37,7 @@ const FILES = [
   'line-chart.js',
   'manifest.webmanifest',
   'maps.js',
+  'relation-chart.js',
   'results.js',
   'stat-chart.js',
   'state.js',

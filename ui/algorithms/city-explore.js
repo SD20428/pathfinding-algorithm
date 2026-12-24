@@ -3,11 +3,12 @@
 
 import { METHODS } from './city-experiment.js';
 import { InputError } from './input-error.js';
-import { correlation, histogram, meanInterval, percentile, ratioInterval, roundTo, sortNumbers } from './stats.js';
+import { correlation, histogram, makeBins, meanInterval, percentile, ratioInterval, roundTo, sortNumbers } from './stats.js';
 
 export const COUNT = '시드 수'; // y축에만 있는 항목
 const MAX_POINTS = 10_000;      // 그래프에 찍는 점의 최대 개수 (통계는 항상 모든 시드로 계산)
 const GROUPS = 10;
+const HEATMAP_BINS = { x: 36, y: 24 };
 const ITEMS = { 비용: '비용', '이동 횟수': '이동 횟수', 확장: '확장한 칸 수', ms: '시간(ms)', '방향 전환': '방향 전환 횟수' };
 
 // 축으로 고를 수 있는 항목. kind는 표시 방법, columns는 계산에 쓰는 CSV의 열입니다.
@@ -77,6 +78,9 @@ function axisRange(values) {
   return [percentile(ordered, 0.005), percentile(ordered, 0.995)];
 }
 
+// 값의 최소 단위. 정수나 칸의 비율은 막대 너비를 이 단위에 맞춥니다.
+const stepOf = (name, size) => ({ integer: 1, share: 1 / size ** 2 })[VARIABLES[name].kind];
+
 export function explore(rows, size, x, y) {
   if (!Object.hasOwn(VARIABLES, x) || (y !== COUNT && !Object.hasOwn(VARIABLES, y))) {
     throw new InputError('고를 수 없는 축입니다.');
@@ -92,10 +96,9 @@ export function explore(rows, size, x, y) {
   const xs = valuesOf(rows, x);
   if (y === COUNT) {
     const ordered = sortNumbers(xs);
-    const step = { integer: 1, share: 1 / size ** 2 }[VARIABLES[x].kind];
     result.distribution = {
       ...averageOf(x)(xs), p5: percentile(ordered, 0.05), median: percentile(ordered, 0.5),
-      p95: percentile(ordered, 0.95), histogram: histogram(xs, step),
+      p95: percentile(ordered, 0.95), histogram: histogram(xs, stepOf(x, size)),
     };
     return result;
   }
@@ -116,4 +119,29 @@ export function explore(rows, size, x, y) {
     shared: x !== y && VARIABLES[x].columns.some(column => VARIABLES[y].columns.includes(column)),
   };
   return result;
+}
+
+// 상자그림(묶음별 백분위수)과 히트맵(칸별 시드 수)에 쓰는 값. 점과 달리 모든 시드로 계산합니다.
+export function exploreShapes(rows, size, x, y) {
+  if (rows.length < 2 || y === COUNT) return {};
+  const xs = valuesOf(rows, x);
+  const ys = valuesOf(rows, y);
+  const boxes = splitGroups(xs.map((value, i) => [value, ys[i]])).map(group => {
+    const ordered = sortNumbers(group.map(pair => pair[1]));
+    const [p5, p25, median, p75, p95] = [0.05, 0.25, 0.5, 0.75, 0.95].map(share => percentile(ordered, share));
+    return { count: group.length, from: group[0][0], to: group.at(-1)[0], p5, p25, median, p75, p95 };
+  });
+
+  const binsX = makeBins(xs, stepOf(x, size), HEATMAP_BINS.x);
+  const binsY = makeBins(ys, stepOf(y, size), HEATMAP_BINS.y);
+  const place = (value, { low, high, width, bins }) => {
+    const i = Math.floor((value - low) / width + 1e-6);
+    return i === bins && value <= high ? i - 1 : i; // 가장 큰 값은 마지막 칸에 넣습니다.
+  };
+  const counts = Array.from({ length: binsX.bins }, () => Array(binsY.bins).fill(0));
+  xs.forEach((value, i) => {
+    const [column, row] = [place(value, binsX), place(ys[i], binsY)];
+    if (counts[column]?.[row] !== undefined) counts[column][row]++; // 범위를 벗어난 값은 뺍니다.
+  });
+  return { boxes, heatmap: { x: binsX, y: binsY, counts } };
 }
