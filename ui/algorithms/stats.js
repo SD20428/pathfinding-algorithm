@@ -104,9 +104,9 @@ export function correlation(xs, ys) {
   return { r, low: Math.tanh(center - half), high: Math.tanh(center + half) };
 }
 
-// 양 끝 0.5%를 뺀 범위를 bins개 정도의 같은 너비로 나눕니다.
+// 양 끝 0.5%는 가장자리 막대에 합쳐서 셉니다.
 // step은 값의 최소 단위입니다. 막대 너비를 그 배수로 맞춰야 막대마다 들어가는 값의 개수가 같습니다.
-export function makeBins(values, step = null, bins = 40) {
+export function histogram(values, step = null, bins = 40) {
   const ordered = sortNumbers(values);
   let low = percentile(ordered, 0.005);
   const high = percentile(ordered, 0.995);
@@ -116,12 +116,6 @@ export function makeBins(values, step = null, bins = 40) {
     width = Math.max(1, Math.ceil((high - low) / bins / step - 1e-6)) * step;
     bins = Math.floor((high - low) / width + 1e-6) + 1;
   }
-  return { low, high, width, bins };
-}
-
-// 양 끝 0.5%는 가장자리 막대에 합쳐서 셉니다.
-export function histogram(values, step = null, binCount = 40) {
-  const { low, width, bins } = makeBins(values, step, binCount);
   const counts = Array(bins).fill(0);
   for (const value of values) counts[Math.max(0, Math.min(bins - 1, Math.floor((value - low) / width + 1e-6)))]++;
   return { low, width, counts };

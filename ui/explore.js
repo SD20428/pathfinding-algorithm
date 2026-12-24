@@ -2,44 +2,29 @@
 // 통계 계산은 algorithms/city-explore.js가 합니다.
 
 import { requestCityExplore } from './api.js';
-import { drawBars, drawBoxes, drawHeatmap, drawMeanLine } from './relation-chart.js';
-import { drawHistogram, drawScatter } from './stat-chart.js';
-import { fillTable } from './tools.js';
+import { drawItems } from './item-chart.js';
 
 const $ = id => document.getElementById(id);
 const COUNT = '시드 수';
 const chosen = { x: '직선거리', y: '시간 배율: 다익스트라 ÷ A*' }; // 처음에 보여 줄 축
 
-// 두 값의 관계를 볼 때 고를 수 있는 그래프
+// 두 값의 관계를 볼 때 고를 수 있는 그래프. 모두 시드 하나를 하나씩 그립니다.
 const RELATION_CHARTS = {
-  scatter: {
-    label: '산점도', draw: drawScatter, sampled: true,
-    note: '파란 점은 시드 하나, 검은 점과 선은 x축이 비슷한 시드 묶음의 평균과 95% 신뢰구간입니다. 축에서는 양 끝 0.5%의 값을 뺐습니다. 점을 클릭하면 아래 ‘시드 하나를 지도로 보기’에 번호가 들어갑니다.',
-  },
-  bar: {
-    label: '막대그래프 (구간별 평균)', draw: drawBars,
-    note: '막대는 x축이 비슷한 시드 묶음의 평균, 검은 세로선은 95% 신뢰구간입니다. 세로축은 0에서 시작합니다.',
-  },
-  line: {
-    label: '꺾은선그래프 (구간별 평균)', draw: drawMeanLine,
-    note: '점은 x축이 비슷한 시드 묶음의 평균, 옅은 띠는 95% 신뢰구간입니다. 세로축이 0에서 시작하지 않아 변화가 크게 보일 수 있습니다.',
-  },
-  box: {
-    label: '상자그림 (구간별 분포)', draw: drawBoxes,
-    note: '상자는 시드 묶음의 가운데 50%, 상자 안의 검은 선은 중앙값, 세로선은 가운데 90%(5~95%)입니다.',
-  },
-  heatmap: {
-    label: '히트맵 (시드가 몰린 곳)', draw: drawHeatmap,
-    note: '색이 진할수록 시드가 많이 몰린 칸입니다. 축에서는 양 끝 0.5%의 값을 뺐습니다.',
-  },
+  scatter: { label: '산점도', type: 'scatter', place: 'value', note: '점 하나가 시드 하나입니다.' },
+  bar: { label: '막대그래프', type: 'bar', place: 'rank', note: '막대 하나가 시드 하나입니다. x축 값이 작은 시드부터 순서대로 놓았습니다.' },
+  line: { label: '꺾은선그래프', type: 'line', place: 'rank', note: '꼭짓점 하나가 시드 하나입니다. x축 값이 작은 시드부터 순서대로 이었습니다.' },
+  area: { label: '영역그래프', type: 'area', place: 'rank', note: '꼭짓점 하나가 시드 하나입니다. x축 값이 작은 시드부터 순서대로 이었습니다.' },
+  heatmap: { label: '히트맵', type: 'heatmap', place: 'rank', note: '칸 하나가 시드 하나이고, y축 값이 클수록 진합니다.' },
 };
-// y축이 ‘시드 수’일 때 고를 수 있는 그래프
-const DISTRIBUTION_CHARTS = {
-  bar: { label: '막대그래프 (히스토그램)', shape: 'bar', name: '분포', note: '세로축은 시드 수입니다.' },
-  line: { label: '꺾은선그래프', shape: 'line', name: '분포', note: '세로축은 구간마다 센 시드 수입니다.' },
-  cumulative: { label: '누적 비율 그래프', shape: 'cumulative', name: '누적 비율', note: '세로축은 x축 값이 그보다 작은 시드의 비율입니다.' },
+// y축이 ‘시드 수’일 때 고를 수 있는 그래프. x축에 나온 값을 하나씩 그립니다.
+const COUNT_CHARTS = {
+  bar: { label: '막대그래프', type: 'bar', place: 'value', note: '막대 하나가 x축 값 하나이고, 높이는 그 값이 나온 시드의 수입니다.' },
+  line: { label: '꺾은선그래프', type: 'line', place: 'value', note: '꼭짓점 하나가 x축 값 하나이고, 높이는 그 값이 나온 시드의 수입니다.' },
+  area: { label: '영역그래프', type: 'area', place: 'value', note: '꼭짓점 하나가 x축 값 하나이고, 높이는 그 값이 나온 시드의 수입니다.' },
+  cumulative: { label: '누적 비율 그래프', type: 'area', place: 'value', note: '높이는 x축 값이 그 값 이하인 시드의 비율입니다.' },
 };
 const chosenChart = { relation: 'scatter', distribution: 'bar' };
+const SIZE_NOTE = '‘크기’를 옮기면 커지고, 화면을 넘는 부분은 스크롤해서 봅니다.';
 
 let result = null;
 let requestNumber = 0;
@@ -71,7 +56,7 @@ function fillAxis(select, value, withCount) {
 // 축에 따라 고를 수 있는 그래프가 다르고, 고른 종류는 따로 기억합니다.
 function fillChartTypes() {
   const mode = result.distribution ? 'distribution' : 'relation';
-  const charts = result.distribution ? DISTRIBUTION_CHARTS : RELATION_CHARTS;
+  const charts = result.distribution ? COUNT_CHARTS : RELATION_CHARTS;
   $('cityChartType').replaceChildren(...Object.entries(charts).map(([key, { label }]) => new Option(label, key)));
   $('cityChartType').value = chosenChart[mode];
 }
@@ -89,17 +74,11 @@ function describeCorrelation(correlation) {
   return `${text}: x축 값이 클수록 y축 값이 ${r > 0 ? '커지는' : '작아지는'} ${strength} 경향이 있습니다.`;
 }
 
-function relationFindings({ correlation, groups, shared }) {
-  const [formatX, formatY] = [formatOf(result.x), formatOf(result.y)];
-  const [first, last] = [groups[0], groups.at(-1)];
-  const range = group => `${formatX(group.from)}~${formatX(group.to)}`;
+function relationFindings({ correlation, shared }) {
   const findings = [describeCorrelation(correlation)];
-  if (groups.length > 1) {
-    findings.push(`y축 평균은 x축이 가장 작은 묶음(${range(first)})에서 ${formatY(first.mean)}, 가장 큰 묶음(${range(last)})에서 ${formatY(last.mean)}입니다.`);
-  }
   if (result.x === result.y) findings.push('x축과 y축이 같은 항목입니다. 다른 항목을 골라 보세요.');
   if (shared) findings.push('두 축이 같은 측정값으로 계산되어 관계가 실제보다 강해 보일 수 있습니다.');
-  findings.push('상관계수는 직선 관계만 나타내므로 구간별 평균의 모양도 함께 보세요. 상관관계가 있다고 해서 원인이라는 뜻은 아닙니다.');
+  findings.push('상관계수는 직선 관계만 나타내므로 그래프의 모양도 함께 보세요. 상관관계가 있다고 해서 원인이라는 뜻은 아닙니다.');
   return findings;
 }
 
@@ -116,28 +95,35 @@ function distributionFindings({ mean, low, high, median, p5, p95 }) {
 export function drawExplore() {
   if (!result?.relation && !result?.distribution) return;
   const box = $('cityExploreChart');
-  const { x, y, relation, distribution, count } = result;
+  const { x, y, items, distribution, count } = result;
+  const formatX = formatOf(x);
   if (distribution) {
-    const format = formatOf(x);
-    const { shape, name, note } = DISTRIBUTION_CHARTS[chosenChart.distribution];
-    drawHistogram(box, {
-      title: `${x}의 ${name}`, xName: x, histogram: distribution.histogram, format, shape,
-      marker: { value: distribution.median, label: `중앙값 ${format(distribution.median)}` },
-      description: `${note} 모두 ${count.toLocaleString()}개이며, 양 끝 구간에는 범위를 벗어난 값도 들어 있습니다.`,
+    const { type, place, note } = COUNT_CHARTS[chosenChart.distribution];
+    const cumulative = chosenChart.distribution === 'cumulative';
+    let sum = 0;
+    const shares = items.y.map(value => (sum += value) / count);
+    drawItems(box, {
+      type, place, xName: x, yName: cumulative ? '누적 비율' : COUNT,
+      title: `${x}의 ${cumulative ? '누적 비율' : '분포'}`, description: `${note} ${SIZE_NOTE}`,
+      items: cumulative ? { x: items.x, y: shares } : items,
+      formatX, formatY: cumulative ? FORMATS.share : byMagnitude,
+      describe: i => `${x}: ${formatX(items.x[i])}\n시드 ${items.y[i].toLocaleString()}개\n이 값까지 누적 ${FORMATS.share(shares[i])}`,
     });
     return;
   }
-  const { draw, note, sampled } = RELATION_CHARTS[chosenChart.relation];
-  const sampleNote = sampled && relation.points.length < count ? ` 점은 ${relation.points.length.toLocaleString()}개만 골라 그렸고 평균과 상관계수는 모든 시드로 계산했습니다.` : '';
-  draw(box, {
-    title: `${x}에 따른 ${y}`, xName: x, yName: y, formatX: formatOf(x), formatY: formatOf(y),
-    ...relation, boxes: result.boxes, heatmap: result.heatmap,
-    description: note + sampleNote,
-    onPick: seed => {
-      $('citySeed').value = seed;
-      showStatus(`시드 ${seed}번을 골랐습니다. 아래의 ‘탐색 범위 보기’를 누르면 지도를 볼 수 있습니다.`, 'ok');
-    },
+  const { type, place, note } = RELATION_CHARTS[chosenChart.relation];
+  const formatY = formatOf(y);
+  drawItems(box, {
+    type, place, xName: x, yName: y, title: `${x}에 따른 ${y}`, items, formatX, formatY,
+    description: `${note} 시드 ${count.toLocaleString()}개를 모두 그렸습니다. ${SIZE_NOTE} 클릭하면 아래 ‘시드 하나를 지도로 보기’에 번호가 들어갑니다.`,
+    describe: i => `시드 ${items.seed[i]}\n${x}: ${formatX(items.x[i])}\n${y}: ${formatY(items.y[i])}`,
+    onPick: i => pickSeed(items.seed[i]),
   });
+}
+
+export function pickSeed(seed) {
+  $('citySeed').value = seed;
+  showStatus(`시드 ${seed}번을 골랐습니다. 아래의 ‘탐색 범위 보기’를 누르면 지도를 볼 수 있습니다.`, 'ok');
 }
 
 function showStatus(message, type = '') {
@@ -156,15 +142,6 @@ function show() {
     const item = document.createElement('li');
     item.textContent = text;
     return item;
-  }));
-  fillTable($('cityExploreTable'), !relation ? [] : relation.groups.map(group => {
-    const [formatX, formatY] = [formatOf(result.x), formatOf(result.y)];
-    return {
-      [`x축: ${result.x}`]: `${formatX(group.from)} ~ ${formatX(group.to)}`,
-      '시드 수': group.count,
-      [`y축 평균: ${result.y}`]: formatY(group.mean),
-      '95% 신뢰구간': `${formatY(group.low)} ~ ${formatY(group.high)}`,
-    };
   }));
 }
 

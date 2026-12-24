@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { COLUMNS, analyze, parseRows, runSeed } from '../ui/algorithms/city-experiment.js';
-import { COUNT, VARIABLES, explore, exploreShapes } from '../ui/algorithms/city-explore.js';
+import { COUNT, VARIABLES, explore, listItems } from '../ui/algorithms/city-explore.js';
 import { sha512 } from '../ui/algorithms/map-random.js';
+import { niceTicks } from '../ui/stat-chart.js';
 import { erfc, signTest } from '../ui/algorithms/stats.js';
 import { assertSame, readJson, readText } from './helpers.mjs';
 
@@ -50,20 +51,21 @@ test('모든 축을 고를 수 있고, 결과가 없어도 오류가 나지 않�
   assert.equal(analyze([], 50).count, 0);
 });
 
-test('상자그림과 히트맵: 묶음과 시드 수가 맞음', () => {
-  for (const [x, y] of [['직선거리', '시간 배율: 다익스트라 ÷ A*'], ['건물 비율', 'A* 방향 전환 횟수']]) {
-    const { boxes, heatmap } = exploreShapes(rows, 100, x, y);
-    const { groups } = explore(rows, 100, x, y).relation;
-    assert.deepEqual(boxes.map(b => [b.from, b.to, b.count]), groups.map(g => [g.from, g.to, g.count]));
-    for (const b of boxes) assert.ok(b.p5 <= b.p25 && b.p25 <= b.median && b.median <= b.p75 && b.p75 <= b.p95);
-    const total = heatmap.counts.flat().reduce((a, b) => a + b);
-    assert.ok(total <= rows.length && total >= rows.length * 0.98, `${x}: ${total}`); // 축마다 양 끝 0.5%만 빠집니다.
-  }
+test('그래프에 그릴 값: 묶지 않고 모든 시드를 하나씩, x가 작은 순서로', () => {
+  const byName = new Map(rows.map(row => [row.시드, row]));
+  const items = listItems(rows, '직선거리', 'A* 비용');
+  assert.equal(new Set(items.seed).size, rows.length);
+  items.seed.forEach((seed, i) => {
+    const row = byName.get(seed);
+    assert.ok(items.x[i] === row.직선거리 && items.y[i] === row['A* 비용'] && (i === 0 || items.x[i - 1] < items.x[i] || (items.x[i - 1] === items.x[i] && items.seed[i - 1] < seed)));
+  });
   for (const name of Object.keys(VARIABLES)) {
-    assert.ok(exploreShapes(rows.slice(0, 12), 100, name, name).heatmap.counts.flat().some(Boolean), name);
+    const { x, y } = listItems(rows, name, COUNT);
+    assert.equal(new Set(x).size, x.length, name);
+    assert.equal(y.reduce((a, b) => a + b), rows.length, name);
   }
-  assert.deepEqual(exploreShapes([], 50, '직선거리', 'A* 비용'), {});
-  assert.deepEqual(exploreShapes(rows, 100, '직선거리', COUNT), {});
+  assert.equal(listItems([], '직선거리', COUNT).x.length, 0);
+  assert.equal(niceTicks(1, 1 + 2 ** -52).length, 1); // 범위가 아주 좁아도 끝나야 합니다.
 });
 
 test('SHA-512', () => {

@@ -583,8 +583,62 @@ button:disabled {
   max-width: 280px;
 }
 
-#cityExploreChart circle.picked {
+.item-chart {
+  margin-bottom: 18px;
+}
+
+.item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 6px;
+}
+
+.item-head label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.item-head input {
+  width: 160px;
+  accent-color: var(--accent);
+}
+
+.item-scroll {
+  overflow: auto;
+}
+
+.item-view {
+  position: sticky;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+}
+
+.item-view canvas {
+  display: block;
+}
+
+.item-mark {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
   pointer-events: none;
+}
+
+.item-mark.hidden {
+  display: none;
+}
+
+.item-gradient {
+  display: inline-block;
+  width: 140px;
+  height: 12px;
+  border-radius: 3px;
 }
 
 #cityFixed {

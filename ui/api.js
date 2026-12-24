@@ -40,6 +40,7 @@ export const requestDynamic = data => calculate('dynamic', data);
 export const requestLarge = data => calculate('large', data);
 export const requestCitySummary = data => calculate('citySummary', data);
 export const requestCityExplore = data => calculate('cityExplore', data);
+export const requestCityItems = data => calculate('cityItems', data);
 
 // ---------- 복합 도심 실험: 다른 계산과 따로 실행하고, 화면은 진행 상황만 물어봅니다. ----------
 

@@ -2,10 +2,10 @@
 // 실험과 통계 계산은 algorithms/city-experiment.js가 합니다.
 
 import { COLUMNS } from './algorithms/city-experiment.js';
-import { getCityStatus, requestCitySummary, startCity, stopCity } from './api.js';
-import { drawExplore, loadExplore, setUpExplore } from './explore.js';
+import { getCityStatus, requestCityItems, requestCitySummary, startCity, stopCity } from './api.js';
+import { drawExplore, loadExplore, pickSeed, setUpExplore } from './explore.js';
+import { drawItems } from './item-chart.js';
 import { showCity } from './large.js';
-import { drawHistogram, drawIntervals } from './stat-chart.js';
 import { clearRows, readRows } from './store.js';
 import { downloadCsv, fillTable, readInteger, round } from './tools.js';
 
@@ -58,21 +58,11 @@ function describeSpeed({ mean, low, high, wins, p }) {
     : `다만 이긴 지도의 수로는 같은 결론이 나오지 않아 조심해서 해석해야 합니다(부호검정 ${chance}).`}`;
 }
 
-// 전체 평균과 결론이 반대인 거리 구간이 있으면 알려 줍니다.
-function describeDistance({ speed, byDistance }) {
-  const faster = speed.mean > 1;
-  const opposite = byDistance.filter(group => (faster ? group.speed.high < 1 : group.speed.low > 1));
-  if (!opposite.length) return [];
-  const labels = opposite.map(group => `${group.label}칸(${times(group.speed.mean)})`).join(', ');
-  return [`이동 거리에 따라 결론이 달라집니다. 직선거리 ${labels} 구간에서는 A*가 오히려 ${faster ? '느렸습니다' : '빨랐습니다'}.`];
-}
-
 function makeFindings() {
   const { speed, expanded, bfsCost, costMismatch, count } = summary;
   return [
     describeSpeed(speed),
     `전체 지도 중 ${percent(speed.wins.share)}에서 A*가 더 빨랐습니다. 다익스트라가 확장한 칸 수는 A*의 평균 ${times(expanded.mean)}입니다.`,
-    ...describeDistance(summary),
     `비용을 보지 않는 BFS의 경로는 최소비용보다 평균 ${percent(bfsCost.mean - 1)} 비쌉니다. BFS가 최소비용을 찾은 지도는 ${percent(bfsCost.optimal.share, 2)}입니다.`,
     costMismatch === 0
       ? `A*와 다익스트라의 비용은 ${count.toLocaleString()}개 지도에서 모두 같았습니다. 둘 다 최소비용을 보장하므로 이론과 일치합니다.`
@@ -80,47 +70,48 @@ function makeFindings() {
   ];
 }
 
-function makeCharts() {
-  const { speed, expanded, bfsCost, byDistance, convergence } = summary;
-  const same = { value: 1, label: '1배: 차이 없음' };
-  const withLabel = key => byDistance.map(group => ({ label: group.label, count: group.count, ...group[key] }));
-  return [
-    [drawHistogram, {
-      title: 'A* 속도 배율의 분포', xName: '다익스트라 시간 ÷ A* 시간', histogram: speed.histogram, marker: same, format: times,
-      description: '점선 오른쪽은 A*가 더 빠른 지도입니다. 세로축은 시드 수입니다.',
-    }],
-    [drawHistogram, {
-      title: '확장한 칸 수 배율의 분포', xName: '다익스트라 확장 ÷ A* 확장', histogram: expanded.histogram, marker: same, format: times,
-      description: '오른쪽일수록 A*가 칸을 적게 확인한 지도입니다. 세로축은 시드 수입니다.',
-    }],
-    [drawIntervals, {
-      title: '이동 거리별 A* 속도 배율', xName: '직선거리(칸)', points: withLabel('speed'), reference: 1, format: times,
-      description: '점은 평균, 세로선은 95% 신뢰구간입니다.',
-    }],
-    [drawIntervals, {
-      title: '이동 거리별 확장한 칸 수 배율', xName: '직선거리(칸)', points: withLabel('expanded'), reference: 1, format: times,
-      description: '점은 평균, 세로선은 95% 신뢰구간입니다.',
-    }],
-    [drawIntervals, {
-      title: '시드 수에 따른 A* 속도 배율', xName: '사용한 시드 수', reference: 1, format: times,
-      points: convergence.map(point => ({ label: point.count.toLocaleString(), ...point })),
-      description: '시드가 많을수록 95% 신뢰구간이 좁아집니다. 시드를 많이 쓰는 이유입니다.',
-    }],
-    [drawHistogram, {
-      title: 'BFS 경로 비용의 분포', xName: 'BFS 비용 ÷ 최소비용', histogram: bfsCost.histogram, marker: { value: 1, label: '1배: 최소비용' }, format: times,
-      description: '점선에서 멀수록 BFS가 비싼 길을 고른 지도입니다. 세로축은 시드 수입니다.',
-    }],
-  ];
+// 기본 그래프: 시드를 하나씩 그립니다. sorted는 y축 값이 작은 시드부터 순서대로 놓는 그래프입니다.
+const SPEED = '시간 배율: 다익스트라 ÷ A*';
+const EXPANDED = '확장한 칸 수 배율: 다익스트라 ÷ A*';
+const BFS_COST = '비용 배율: BFS ÷ 다익스트라';
+const SAME = { value: 1, label: '점선: 1배, 차이 없음' };
+const FIXED_CHARTS = [
+  { title: '시드별 A* 속도 배율', y: SPEED, sorted: true, note: '점선보다 높은 막대는 A*가 더 빠른 지도입니다.' },
+  { title: '시드별 확장한 칸 수 배율', y: EXPANDED, sorted: true, note: '막대가 높을수록 A*가 칸을 적게 확인한 지도입니다.' },
+  { title: '시드별 BFS 경로 비용', y: BFS_COST, sorted: true, note: '막대가 높을수록 BFS가 비싼 길을 고른 지도입니다.' },
+  { title: '이동 거리와 A* 속도 배율', x: '직선거리', y: SPEED, note: '점선보다 위에 있는 점은 A*가 더 빠른 지도입니다.' },
+  { title: '이동 거리와 확장한 칸 수 배율', x: '직선거리', y: EXPANDED, note: '위에 있을수록 A*가 칸을 적게 확인한 지도입니다.' },
+  { title: '시드 번호와 A* 속도 배율', x: '시드 번호', y: SPEED, note: '시드 번호에 따라 값이 치우치지 않는지 볼 수 있습니다.' },
+];
+let fixed = null; // 기본 그래프에 그릴 값: { summary, items }
+
+async function drawFixed() {
+  if (!$('cityFixed').open) return; // 접혀 있으면 너비를 알 수 없습니다. 펼칠 때 그립니다.
+  const current = summary;
+  if (fixed?.summary !== current) {
+    const items = await requestCityItems({ size: current.size, pairs: FIXED_CHARTS.map(({ x, y }) => [x ?? y, y]) });
+    if (summary !== current) return; // 기다리는 사이에 크기를 바꾼 경우
+    fixed = { summary: current, items };
+  }
+  while ($('cityCharts').children.length < FIXED_CHARTS.length) $('cityCharts').append(document.createElement('div'));
+  FIXED_CHARTS.forEach(({ title, x, y, sorted, note }, i) => {
+    const items = fixed.items[i];
+    const formatX = value => value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+    drawItems($('cityCharts').children[i], {
+      type: sorted ? 'bar' : 'scatter', place: sorted ? 'rank' : 'value', title, items, reference: SAME, yName: y,
+      xName: sorted ? '배율이 작은 시드부터 순서대로' : x, formatX, formatY: times,
+      labelOf: sorted ? index => `${(index + 1).toLocaleString()}번째` : undefined,
+      description: `${sorted ? '막대' : '점'} 하나가 시드 하나입니다. ${note}`,
+      describe: index => `시드 ${items.seed[index]}\n${sorted ? '' : `${x}: ${formatX(items.x[index])}\n`}${y}: ${times(items.y[index])}`,
+      onPick: index => pickSeed(items.seed[index]),
+    });
+  });
 }
 
 export function drawCity() {
   if (!summary?.methods || $('cityResult').classList.contains('hidden')) return;
   drawExplore();
-  if (!$('cityFixed').open) return; // 접혀 있으면 너비를 알 수 없습니다. 펼칠 때 그립니다.
-  const charts = makeCharts();
-  const boxes = charts.map(() => document.createElement('div'));
-  $('cityCharts').replaceChildren(...boxes); // 화면에 넣은 뒤라야 너비를 알 수 있습니다.
-  charts.forEach(([draw, options], i) => draw(boxes[i], options));
+  drawFixed().catch(error => showStatus(error.message, 'err'));
 }
 
 function showSummary() {
