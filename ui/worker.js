@@ -2,7 +2,7 @@
 // api.js가 같은 파일을 계산용과 복합 도심 실험용으로 하나씩 따로 띄웁니다.
 
 import { analyze, parseRows, runSeed } from './algorithms/city-experiment.js';
-import { explore } from './algorithms/city-explore.js';
+import { explore, exploreShapes } from './algorithms/city-explore.js';
 import { HANDLERS } from './algorithms/handlers.js';
 import { InputError } from './algorithms/input-error.js';
 import { SAMPLES, countRows, readRows, readSeeds, saveRows } from './store.js';
@@ -39,7 +39,8 @@ const CITY = {
     return { ...analyze(rows, size), source };
   },
   async cityExplore({ size, x, y }) {
-    return explore((await loadCity(size)).rows, size, x, y);
+    const { rows } = await loadCity(size);
+    return { ...explore(rows, size, x, y), ...exploreShapes(rows, size, x, y) };
   },
 };
 

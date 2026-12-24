@@ -1,21 +1,22 @@
-// 통계 그래프 세 가지: 분포(막대), 신뢰구간(점과 세로선), 두 값의 관계(산점도). 값에 마우스를 올리면 자세히 보입니다.
+// 통계 그래프 세 가지: 분포(막대·꺾은선·누적), 신뢰구간(점과 세로선), 두 값의 관계(산점도). 값에 마우스를 올리면 자세히 보입니다.
 
 const HEIGHT = 250;
-const MARGIN = { top: 26, right: 18, bottom: 44, left: 56 };
-const TEXT = { fill: '#667085', 'font-size': 12 };
-const COLOR = '#315efb';
+export const MARGIN = { top: 26, right: 18, bottom: 44, left: 56 };
+export const TEXT = { fill: '#667085', 'font-size': 12 };
+export const COLOR = '#315efb';
 const REFERENCE = '#667085';
 
-function niceTicks(low, high) {
-  const rough = (high - low || 1) / 4;
+// 눈금이 3개보다 적으면 더 촘촘하게 다시 나눕니다.
+export function niceTicks(low, high, parts = 4) {
+  const rough = (high - low || 1) / parts;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].map(n => n * power).find(n => n >= rough * 0.999);
   const ticks = [];
   for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) ticks.push(Number((i * step).toPrecision(8)));
-  return ticks;
+  return ticks.length < 3 && parts < 16 ? niceTicks(low, high, parts * 2) : ticks;
 }
 
-function makeFrame(box, title, description, height = HEIGHT) {
+export function makeFrame(box, title, description, height = HEIGHT) {
   box.className = 'line-chart stat-chart';
   const heading = document.createElement('h3');
   heading.textContent = title;
@@ -41,7 +42,7 @@ function makeFrame(box, title, description, height = HEIGHT) {
   };
   // 막대나 점보다 넓은 투명한 칸이 마우스를 받습니다.
   const addTarget = (left, targetWidth, text) => {
-    const target = add('rect', { x: left, y: MARGIN.top, width: targetWidth, height: HEIGHT - MARGIN.top - MARGIN.bottom, fill: 'transparent' });
+    const target = add('rect', { x: left, y: MARGIN.top, width: targetWidth, height: height - MARGIN.top - MARGIN.bottom, fill: 'transparent' });
     target.onpointerenter = () => {
       target.setAttribute('fill', 'rgba(16,24,40,.06)');
       tooltip.textContent = text;
@@ -54,32 +55,52 @@ function makeFrame(box, title, description, height = HEIGHT) {
       tooltip.classList.add('hidden');
     };
   };
-  return { width, svg, tooltip, add, addTarget };
+  // 그래프 안의 한 점 옆에 설명을 띄웁니다.
+  const showTooltip = (text, left, top) => {
+    tooltip.textContent = text;
+    tooltip.classList.remove('hidden');
+    const after = left + 14;
+    tooltip.style.left = (after + tooltip.offsetWidth < width ? after : Math.max(0, left - 14 - tooltip.offsetWidth)) + 'px';
+    tooltip.style.top = svg.getBoundingClientRect().top - box.getBoundingClientRect().top + Math.min(top, height - MARGIN.bottom - tooltip.offsetHeight) + 'px';
+  };
+  return { width, height, svg, tooltip, add, addTarget, showTooltip };
 }
 
 const plotBottom = HEIGHT - MARGIN.bottom;
 
 // histogram: { low, width, counts }, marker: 기준선 { value, label }
-export function drawHistogram(box, { title, description, xName, histogram, marker, format }) {
+// shape: 'bar'(막대), 'line'(꺾은선), 'cumulative'(누적 비율)
+export function drawHistogram(box, { title, description, xName, histogram, marker, format, shape = 'bar' }) {
   const { width, add, addTarget } = makeFrame(box, title, description);
   const { low, width: binWidth, counts } = histogram;
   const total = counts.reduce((a, b) => a + b, 0);
   const from = Math.min(low, marker.value);
   const to = Math.max(low + binWidth * counts.length, marker.value);
   const x = value => MARGIN.left + (value - from) / (to - from) * (width - MARGIN.left - MARGIN.right);
-  const ticks = niceTicks(0, Math.max(...counts) * 1.05);
-  const top = Math.max(ticks.at(-1), Math.max(...counts));
+  const cumulative = shape === 'cumulative';
+  let sum = 0;
+  const shares = counts.map(count => (sum += count) / total); // 그 막대의 오른쪽 끝까지 쌓인 비율
+  const ticks = cumulative ? [0, 0.25, 0.5, 0.75, 1] : niceTicks(0, Math.max(...counts) * 1.05);
+  const top = cumulative ? 1 : Math.max(ticks.at(-1), Math.max(...counts));
   const y = value => plotBottom - value / top * (plotBottom - MARGIN.top);
 
   for (const tick of ticks) {
     add('line', { x1: MARGIN.left, x2: width - MARGIN.right, y1: y(tick), y2: y(tick), stroke: '#e4e7ec' });
-    add('text', { ...TEXT, x: MARGIN.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, tick.toLocaleString());
+    add('text', { ...TEXT, x: MARGIN.left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, cumulative ? tick * 100 + '%' : tick.toLocaleString());
   }
   for (const tick of niceTicks(from, to)) {
     add('text', { ...TEXT, x: x(tick), y: HEIGHT - 26, 'text-anchor': 'middle' }, format(tick));
   }
   add('text', { ...TEXT, x: (MARGIN.left + width - MARGIN.right) / 2, y: HEIGHT - 6, 'text-anchor': 'middle' }, xName);
-  counts.forEach((count, i) => {
+  if (shape !== 'bar') {
+    const spots = cumulative
+      ? [[low, 0], ...shares.map((share, i) => [low + binWidth * (i + 1), share])]
+      : counts.map((count, i) => [low + binWidth * (i + 0.5), count]);
+    const line = spots.map(([a, b]) => `${x(a)},${y(b)}`).join('L');
+    add('path', { d: `M${x(spots[0][0])},${plotBottom}L${line}L${x(spots.at(-1)[0])},${plotBottom}Z`, fill: COLOR, 'fill-opacity': 0.1 });
+    add('path', { d: `M${line}`, fill: 'none', stroke: COLOR, 'stroke-width': 2, 'stroke-linejoin': 'round' });
+    if (spots.length === 1) add('circle', { cx: x(spots[0][0]), cy: y(spots[0][1]), r: 4.5, fill: COLOR });
+  } else counts.forEach((count, i) => {
     const left = x(low + binWidth * i);
     const barWidth = x(low + binWidth * (i + 1)) - left;
     if (count) add('rect', { x: left + 0.75, y: y(count), width: Math.max(1, barWidth - 1.5), height: plotBottom - y(count), rx: 1.5, fill: COLOR });
@@ -92,7 +113,7 @@ export function drawHistogram(box, { title, description, xName, histogram, marke
     // 양 끝 막대에는 범위를 벗어난 값도 들어 있습니다.
     const range = i === 0 ? `${format(start + binWidth)} 미만`
       : i === counts.length - 1 ? `${format(start)} 이상` : `${format(start)} ~ ${format(start + binWidth)}`;
-    addTarget(x(start), x(start + binWidth) - x(start), `${range}\n시드 ${count.toLocaleString()}개 (${(count / total * 100).toFixed(1)}%)`);
+    addTarget(x(start), x(start + binWidth) - x(start), `${range}\n시드 ${count.toLocaleString()}개 (${(count / total * 100).toFixed(1)}%)${cumulative ? `\n여기까지 누적 ${(shares[i] * 100).toFixed(1)}%` : ''}`);
   });
 }
 
@@ -125,33 +146,44 @@ export function drawIntervals(box, { title, description, xName, points, referenc
   });
 }
 
-const SCATTER_HEIGHT = 420;
+export const TALL_HEIGHT = 420;
 const POINT_COLOR = '#8fa6f5';
-const MEAN_COLOR = '#101828';
+export const MEAN_COLOR = '#101828';
 const LAYERS = 12; // 점을 여러 겹으로 나눠 반투명하게 그려, 시드가 몰린 곳이 진하게 보이게 합니다.
 
-// points: [[시드, x, y]], groups: x가 비슷한 시드 묶음의 평균 [{ x, from, to, count, mean, low, high }]
-export function drawScatter(box, { title, description, xName, yName, points, groups, xRange, yRange, formatX, formatY, onPick }) {
-  const { width, svg, tooltip, add } = makeFrame(box, title, description, SCATTER_HEIGHT);
-  const bottom = SCATTER_HEIGHT - MARGIN.bottom;
+export function padRange(low, high) {
+  const space = (high - low) * 0.03 || Math.abs(low) * 0.05 || 1;
+  return [low - space, high + space];
+}
+
+// 두 축이 모두 숫자인 그래프의 눈금과 이름을 그리고, 값을 화면 위치로 바꾸는 함수를 돌려줍니다.
+export function drawAxes({ width, height, add }, { xName, yName, formatX, formatY }, [x0, x1], [y0, y1]) {
+  const bottom = height - MARGIN.bottom;
   const left = MARGIN.left + 14;
   const right = width - MARGIN.right;
-  const pad = (low, high) => {
-    const space = (high - low) * 0.03 || Math.abs(low) * 0.05 || 1;
-    return [low - space, high + space];
-  };
-  const [x0, x1] = pad(...xRange);
-  const [y0, y1] = pad(Math.min(yRange[0], ...groups.map(g => g.low)), Math.max(yRange[1], ...groups.map(g => g.high)));
   const x = value => left + (value - x0) / (x1 - x0) * (right - left);
   const y = value => bottom - (value - y0) / (y1 - y0) * (bottom - MARGIN.top);
-
   for (const tick of niceTicks(y0, y1)) {
     add('line', { x1: left, x2: right, y1: y(tick), y2: y(tick), stroke: '#e4e7ec' });
     add('text', { ...TEXT, x: left - 8, y: y(tick) + 4, 'text-anchor': 'end' }, formatY(tick));
   }
   for (const tick of niceTicks(x0, x1)) add('text', { ...TEXT, x: x(tick), y: bottom + 18, 'text-anchor': 'middle' }, formatX(tick));
-  add('text', { ...TEXT, x: (left + right) / 2, y: SCATTER_HEIGHT - 6, 'text-anchor': 'middle' }, xName);
+  add('text', { ...TEXT, x: (left + right) / 2, y: height - 6, 'text-anchor': 'middle' }, xName);
   add('text', { ...TEXT, x: 0, y: 12 }, yName);
+  return { x, y, left, right, bottom };
+}
+
+export const describeGroup = (group, { xName, formatX, formatY }) =>
+  `${xName} ${formatX(group.from)} ~ ${formatX(group.to)}\n평균 ${formatY(group.mean)}\n95% 구간 ${formatY(group.low)} ~ ${formatY(group.high)}\n시드 ${group.count.toLocaleString()}개`;
+
+// points: [[시드, x, y]], groups: x가 비슷한 시드 묶음의 평균 [{ x, from, to, count, mean, low, high }]
+export function drawScatter(box, options) {
+  const { title, description, xName, yName, points, groups, xRange, yRange, formatX, formatY, onPick } = options;
+  const frame = makeFrame(box, title, description, TALL_HEIGHT);
+  const { svg, tooltip, add, showTooltip } = frame;
+  const [x0, x1] = padRange(...xRange);
+  const [y0, y1] = padRange(Math.min(yRange[0], ...groups.map(g => g.low)), Math.max(yRange[1], ...groups.map(g => g.high)));
+  const { x, y } = drawAxes(frame, options, [x0, x1], [y0, y1]);
 
   const visible = points.filter(([, a, b]) => a >= x0 && a <= x1 && b >= y0 && b <= y1)
     .map(([seed, a, b]) => ({ seed, a, b, left: x(a), top: y(b) }));
@@ -193,13 +225,8 @@ export function drawScatter(box, { title, description, xName, yName, points, gro
     const { group, point } = find(event);
     const target = group ?? point;
     if (!target) return hide();
-    tooltip.textContent = group
-      ? `${xName} ${formatX(group.from)} ~ ${formatX(group.to)}\n평균 ${formatY(group.mean)}\n95% 구간 ${formatY(group.low)} ~ ${formatY(group.high)}\n시드 ${group.count.toLocaleString()}개`
-      : `시드 ${point.seed}\n${xName}: ${formatX(point.a)}\n${yName}: ${formatY(point.b)}`;
-    tooltip.classList.remove('hidden');
-    const after = target.left + 14;
-    tooltip.style.left = (after + tooltip.offsetWidth < width ? after : Math.max(0, target.left - 14 - tooltip.offsetWidth)) + 'px';
-    tooltip.style.top = svg.getBoundingClientRect().top - box.getBoundingClientRect().top + Math.min(target.top, bottom - tooltip.offsetHeight) + 'px';
+    showTooltip(group ? describeGroup(group, options)
+      : `시드 ${point.seed}\n${xName}: ${formatX(point.a)}\n${yName}: ${formatY(point.b)}`, target.left, target.top);
     picked.setAttribute('cx', target.left);
     picked.setAttribute('cy', target.top);
     picked.setAttribute('visibility', point ? 'visible' : 'hidden');

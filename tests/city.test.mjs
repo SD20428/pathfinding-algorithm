@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { COLUMNS, analyze, parseRows, runSeed } from '../ui/algorithms/city-experiment.js';
-import { COUNT, VARIABLES, explore } from '../ui/algorithms/city-explore.js';
+import { COUNT, VARIABLES, explore, exploreShapes } from '../ui/algorithms/city-explore.js';
 import { sha512 } from '../ui/algorithms/map-random.js';
 import { erfc, signTest } from '../ui/algorithms/stats.js';
 import { assertSame, readJson, readText } from './helpers.mjs';
@@ -48,6 +48,22 @@ test('모든 축을 고를 수 있고, 결과가 없어도 오류가 나지 않�
   assert.throws(() => explore(rows, 100, COUNT, '직선거리'));
   assert.equal(explore([], 50, '직선거리', COUNT).count, 0);
   assert.equal(analyze([], 50).count, 0);
+});
+
+test('상자그림과 히트맵: 묶음과 시드 수가 맞음', () => {
+  for (const [x, y] of [['직선거리', '시간 배율: 다익스트라 ÷ A*'], ['건물 비율', 'A* 방향 전환 횟수']]) {
+    const { boxes, heatmap } = exploreShapes(rows, 100, x, y);
+    const { groups } = explore(rows, 100, x, y).relation;
+    assert.deepEqual(boxes.map(b => [b.from, b.to, b.count]), groups.map(g => [g.from, g.to, g.count]));
+    for (const b of boxes) assert.ok(b.p5 <= b.p25 && b.p25 <= b.median && b.median <= b.p75 && b.p75 <= b.p95);
+    const total = heatmap.counts.flat().reduce((a, b) => a + b);
+    assert.ok(total <= rows.length && total >= rows.length * 0.98, `${x}: ${total}`); // 축마다 양 끝 0.5%만 빠집니다.
+  }
+  for (const name of Object.keys(VARIABLES)) {
+    assert.ok(exploreShapes(rows.slice(0, 12), 100, name, name).heatmap.counts.flat().some(Boolean), name);
+  }
+  assert.deepEqual(exploreShapes([], 50, '직선거리', 'A* 비용'), {});
+  assert.deepEqual(exploreShapes(rows, 100, '직선거리', COUNT), {});
 });
 
 test('SHA-512', () => {
